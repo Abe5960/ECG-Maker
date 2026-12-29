@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="theme-color" content="#e8e8e8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>色見本E ECG Maker – 心電図波形メーカー</title>
+<meta name="claude:search" content="心電図の1拍波形をドラッグで編集し、拍カードを並べてリズムストリップを作るWebアプリ。P・QRS・T波やサブ波形（デルタ波、F波など）を重ね、PNGで書き出せる。脚ブロック・WPW症候群・房室ブロック・洞不全症候群などの12誘導パターンも作成できる。ECG simulator / rhythm strip maker。">
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet"><style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f2f2f2;--pn:#ffffff;--ink:#22282a;--mut:#687174;--ln:#acacac;--ac:#9e0713;--ac2:#e1e2db;--gr1:#f3c9cf;--gr2:#e49aa6;--sel:#e1e2db}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a19;--pn:#1c2423;--ink:#e6efed;--mut:#92a3a0;--ln:#33403e;--ac:#3fc3ab;--ac2:#fb923c;--sel:#fb923c}}
+:root[data-theme="dark"]{--bg:#141a19;--pn:#1c2423;--ink:#e6efed;--mut:#92a3a0;--ln:#33403e;--ac:#3fc3ab;--ac2:#fb923c;--sel:#fb923c}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "BIZ UDPGothic","Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:20px;padding:10px 20px;border-bottom:3px solid #9e0713;background:#9e0713;color:#fff;flex-wrap:wrap}
+h1{font-size:20px;margin:0;font-family:"Hiragino Mincho ProN","Noto Serif JP",serif;letter-spacing:.04em;font-weight:700;color:#fff}
+nav{display:flex;gap:6px}
+nav button{border:1px solid var(--ln);background:var(--pn);color:var(--ink);padding:6px 14px;border-radius:6px;cursor:pointer;font:inherit}
+nav button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+main{padding:28px 20px 14px;max-width:1500px;margin:auto}
+.pn{background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:12px}
+h3{font-size:13px;margin:0 0 8px}
+button.b{border:1px solid var(--ln);background:var(--pn);color:var(--ink);padding:4px 10px;border-radius:5px;cursor:pointer;font:inherit;margin:0 4px 4px 0}
+button.b:hover{border-color:var(--ac)}button.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
+.hint{color:var(--mut);font-size:12px;margin:6px 0}
+#strip{line-height:0;overflow-x:auto;scrollbar-width:none;touch-action:none;border:1px solid var(--ln);border-radius:0;background:#fffdfb}
+#s2>.pn{background:transparent;border:0;border-radius:0;padding:0;min-height:calc(100dvh - 120px);display:flex;flex-direction:column;justify-content:center}
+#s2 .pn .pn{border-radius:0}
+#s2 button.b{border-radius:0;min-height:44px}
+#strip svg{display:block}#strip::-webkit-scrollbar{display:none}
+#scb{margin:0 0 8px}#scb input{width:100%;margin:0;box-sizing:border-box;height:28px;display:block;background:linear-gradient(#c4c4c4,#c4c4c4) center/100% 6px no-repeat}
+#modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9;padding:20px}
+#modal>div{background:var(--pn);padding:14px;border-radius:8px;max-width:95vw;max-height:90vh;overflow:auto}
+#modal img{max-width:100%}
+.lock{color:var(--mut)}
+.avb-sub-opt{display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:12px;padding:4px 10px;border-radius:8px;background:var(--pn);border:1px solid var(--ln)}
+.z{position:absolute;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent}.bt{position:absolute;display:flex;gap:6px}.b:disabled{opacity:.45}.h{--hc:var(--ac);position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;touch-action:none;display:flex;align-items:center;justify-content:center;z-index:3;cursor:pointer}.h[data-t="p"][data-k="P"]{--hc:#3b82f6}.h[data-t="p"][data-k="R"]{--hc:#ef4444}.h[data-t="p"][data-k="T"]{--hc:#f59e0b}.h i{width:10px;height:10px;border-radius:50%;background:var(--bg);border:2px solid var(--hc);box-shadow:0 0 0 3px color-mix(in srgb,var(--hc) 30%,transparent)}.h[data-l]::after{content:attr(data-l);position:absolute;top:-2px;font:700 10px sans-serif;color:var(--ink)}.h[data-l="Q"]::after,.h[data-l="S"]::after{top:auto;bottom:-2px}input[type=range]{accent-color:#9e0713}
+#scb input{-webkit-appearance:none;appearance:none;border-radius:0}
+#scb input::-webkit-slider-thumb{-webkit-appearance:none;width:48px;height:6px;background:#9e0713;border-radius:0;border:0}
+#scb input::-moz-range-thumb{width:48px;height:6px;background:#9e0713;border-radius:0;border:0}
+#scb input::-moz-range-track{height:6px;background:#c4c4c4;border-radius:0}
+button.b:not(.pri){background:#fff}
+#rc input[type=range]{-webkit-appearance:none;appearance:none;height:18px;background:linear-gradient(#c4c4c4,#c4c4c4) center/100% 6px no-repeat;border-radius:0}
+#rc input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:18px;margin-top:-6px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 16'%3E%3Cpath d='M9 0L18 16H0Z' fill='%239e0713'/%3E%3C/svg%3E") center/contain no-repeat;border-radius:0;border:0}
+#rc input[type=range]::-moz-range-thumb{width:20px;height:18px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 16'%3E%3Cpath d='M9 0L18 16H0Z' fill='%239e0713'/%3E%3C/svg%3E") center/contain no-repeat;border-radius:0;border:0}
+#rc input[type=range]::-moz-range-track{height:6px;background:#c4c4c4;border-radius:0}
+</style></head><body>
+<header><h1>ECG Maker</h1>
+</header>
+<main>
+<section id="s2" style="display:none"><div class="pn">
+<div id="strip"></div><div id="scb"><input type="range" min="0" max="1000" value="0" aria-label="波形スクロール" oninput="scrollStrip(+this.value)"></div><div style="margin:0 0 20px"><div id="rc"></div></div><div id="tb" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:8px 0 0"><button class="b" style="margin:0" onclick="addP()">P波追加</button><button class="b" style="margin:0" onclick="addQRS()">QRS波追加</button><button class="b" style="margin:0" id="undoBtn" onclick="undoStrip()" disabled>↶ 元に戻す</button></div><div id="rb"></div></div></section>
+
+<section id="s3" style="display:none"><div id="s3c"></div></section>
+</main>
+<div id="modal" onclick="this.style.display='none'"><div><p class="hint">画像を右クリック（スマホは長押し）で保存。クリックで閉じる。</p><img id="mi"></div></div>
+<script>
+const $=s=>document.querySelector(s),clone=o=>JSON.parse(JSON.stringify(o));
+const base=()=>({comps:{P:{on:1,t:100,a:.12,w:25,bi:0,a2:.1,d:100},Q:{on:1,t:226,a:-.1,w:5},R:{on:1,t:248,a:1.1,w:9},S:{on:1,t:276,a:-.25,w:7},T:{on:1,t:460,a:.3,w:40},U:{on:0,t:600,a:.05,w:25}},st:{on:1,a:0},spike:{on:0,t:60,a:.8},subs:[]});
+let sid=1;const sub=(l,t,a,w)=>({id:sid++,on:1,label:l,t,a,w});
+const PRE={
+ 'PVC':b=>{const c=b.comps;c.P.on=0;c.Q.on=0;c.R={on:1,t:260,a:1.4,w:28};c.S={on:1,t:320,a:-.6,w:22};c.T={on:1,t:480,a:-.6,w:50};return b},
+ 'ST上昇':b=>{b.st.a=.5;b.comps.T={on:1,t:440,a:.5,w:50};return b},
+};
+const preset=n=>PRE[n](base());
+let beat=base(),seq=[],cnt=1,step=3;
+const sm=(x,a,b)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+const gs=(t,o)=>o.a*Math.exp(-((t-o.t)**2)/(2*o.w*o.w));
+function val(b,t){let v=0,q=0,p=0;const E=b.pEnv||b.tri;/* E：P波とQRS波は絶対値の大きい方を採る（外郭合成・QRS優先） */
+ for(const k in b.comps){const c=b.comps[k];if(c.on){let x=gs(t,c)+(c.bi?gs(t,{t:c.t+c.d,a:c.a2,w:c.w}):0);if(b.sj&&k==='S'&&t>c.t)x=0;if(b.tri&&(k==='R'||k==='Q'&&t>c.t||k==='S'&&t<c.t))x=0;if(E&&(k==='P'||b.tri&&(k==='T'||k==='U')))p+=x;else if(E&&'QRS'.includes(k))q+=x;else v+=x}}
+ if(b.tri&&b.comps.R.on){const C=b.comps,R=C.R,qt=Math.min(C.Q.on?C.Q.t:R.t-2*R.w,R.t-2),qa=C.Q.on?C.Q.a:0,sT=Math.max(C.S.on?C.S.t:R.t+2*R.w,R.t+2),sA=C.S.on?C.S.a:0;
+  const tg=tt=>tt>qt&&tt<R.t?qa+(R.a-qa)*Math.pow((tt-qt)/(R.t-qt),1.35):tt>=R.t&&tt<sT?sA+(R.a-sA)*Math.pow((sT-tt)/(sT-R.t),1.35):0,h=5;let x;
+  if(Math.abs(t-R.t)<h&&R.t-qt>h&&sT-R.t>h){const g=tg(R.t+(t<R.t?-h:h));x=R.a-(R.a-g)*Math.pow(Math.abs(t-R.t)/h,1.5)}else x=tg(t);
+  q+=x}
+ for(const s of b.subs)if(s.on){const x=gs(t,s);if(E&&s.pw)p+=x;else v+=x}
+ if(b.st.on&&(b.st.a||b.sj)){const J=b.J||b.comps.S.t+12,T=b.comps.T.t,env=1-sm(t,T-25,T+b.comps.T.w*1.5);
+  const stC=(b.stCurve&&t>=J&&t<=T)?b.stCurve*Math.sin(Math.PI*(t-J)/Math.max(1,T-J)):0;
+  if(b.sj){const Sw=b.comps.S,s0=Sw.t,sa=Sw.on?Sw.a:0;/* S波の底からJ点まで滑らかにつなぎ、J点からSTレベル */
+   if(t>s0&&t<J)v+=sa+(b.st.a-sa)*sm(t,s0,J);else if(t>=J)v+=(b.st.a+(b.stSlope||0)*(t-J)+stC)*env}
+  else v+=(b.st.a+(b.stSlope||0)*Math.max(0,t-J)+stC)*sm(t,J,J+15)*env}
+ if(b.spike.on)v+=b.spike.a*Math.exp(-((t-b.spike.t)**2)/8);return E?v+(Math.abs(p)>Math.abs(q)?p:q):v}
+function qon(){const c=beat.comps,v=['Q','R','S'].filter(x=>c[x].on).map(x=>c[x].t-2*c[x].w);return v.length?Math.min(...v):250}
+function jpt(){const c=beat.comps,v=['Q','R','S'].filter(x=>c[x].on).map(x=>c[x].t+2*c[x].w);return v.length?Math.max(...v):qon()+80}
+function setQRS(v){const c=beat.comps,o=qon(),j0=jpt(),cur=j0-o;if(cur<=0)return;const f=Math.max(.2,v*40/cur);['Q','R','S'].forEach(k=>{c[k].t=o+(c[k].t-o)*f;c[k].w*=f});const dj=jpt()-j0;c.T.t+=dj;c.U.t+=dj}
+function setPQ(v){const P=beat.comps.P;P.t=qon()-v*40+2*P.w}
+const LEADS=['Ⅰ','Ⅱ','Ⅲ','aVR','aVL','aVF','V1','V2','V3','V4','V5','V6'],FREE=['Ⅱ'];let isPro=true,curLead='Ⅱ';
+const NORM={'Ⅰ':{P:1,Q:.5,R:8,S:.8,T:2.5},'Ⅱ':{P:2,Q:.8,R:11,S:.8,T:3},'Ⅲ':{P:.8,Q:.5,R:5,S:1.2,T:.8},'aVR':{P:-1,Q:0,R:1,S:8,T:-2.5},'aVL':{P:.5,Q:.8,R:3,S:1,T:1},'aVF':{P:1.5,Q:.5,R:7,S:1,T:2},'V1':{P:1.5,Q:0,R:2,S:11,T:.5,U:.5},'V2':{P:1.2,Q:0,R:5,S:14,T:5,ST:1,U:.5},'V3':{P:1,Q:0,R:8,S:9,T:5,ST:1,U:.5},'V4':{P:1,Q:0,R:14,S:3,T:5,U:.5},'V5':{P:1,Q:.8,R:14,S:1.5,T:4},'V6':{P:1,Q:.8,R:10,S:1,T:3.5}};
+function baseLead(L){const n=Object.assign({},NORM[L],hypSpec(L)),b=base(),c=b.comps;c.P.a=n.P/10;c.Q.on=n.Q?1:0;c.Q.a=-n.Q/10;c.R.a=n.R/10;c.S.on=n.S?1:0;c.S.a=-n.S/10;c.T.a=n.T/10;b.st.a=(n.ST||0)/10;c.U.on=n.U?1:0;c.U.a=(n.U||0)/10;return b}
+/* 誘導Lの1拍：選択中のQRS形（COND）を反映。正常はQRS幅2マス・PQ4マスに統一 */
+function leadBeat(L){const b=baseLead(L);if(COND!=='正常')return applyCond(b,L);const keep=beat;beat=b;setQRS(HYP?HW[HYP]:2);setPQ(4);beat=keep;if(AVB1)delayQRS(b,80);return b}
+function condBeat(c,L){const k=COND;COND=c;const b=leadBeat(L);COND=k;return b}
+/* サブ波形（復活用・UI未接続）：beatを指定して追加するデータ処理 */
+const SUB_PRESETS=[['デルタ波',212,.22,14],['ノッチ',262,.15,4],['異所性P',150,-.1,16],['汎用',200,.2,20]];
+function addSub(b,a){const s=sub(...a);b.subs.push(s);return s}
+function train(b,l,p,a,w){for(let t=30;t<800;t+=p)b.subs.push(sub(l,t,+(a*(1+((t/p)%2?.1:-.1))).toFixed(3),w))}
+function copyCard(i){const c=clone(seq[i]);c.id=cnt++;c.name=seq[i].name+' コピー';delete c.off;seq.splice(i+1,0,c);render2()}
+function delCard(i){seq.splice(i,1);render2()}
+function render2(){renderStrip()}
+function stripGeom(){let mx=.8,mn=-.4;seq.forEach(c=>{Object.values(c.beat.comps).forEach(o=>{if(o.on){mx=Math.max(mx,o.a);mn=Math.min(mn,o.a)}});c.beat.subs.forEach(o=>{if(o.on){mx=Math.max(mx,o.a);mn=Math.min(mn,o.a)}})});const top=Math.max(120*ZOOM,Math.ceil((mx*120*ZOOM+48)/60)*60),bot=Math.max(84*ZOOM,-mn*120*ZOOM+72);return{top,H:Math.ceil((top+bot)/60)*60}}
+function stripSVG(ex_){const LEAD=160+((seq[0]&&seq[0].off)||0),total=160+Math.max(seq.reduce((s,e)=>s+e.rr,0),seq.length?Math.ceil(8/seq.length)*seq.reduce((s,e)=>s+e.rr,0):0),Z=ex_?1:2*ZOOM,K=.15*Z,W=Math.round(total*K),H=ex_?400:stripGeom().H,Zy=ex_?200:stripGeom().top,n=Math.ceil(total/2),arr=new Float32Array(n+1);
+ let X=LEAD;for(let cy=0;X<total&&cy<20;cy++)for(const c of seq){for(let t=c.kind==='P_ONLY'?-600:0;t<=(c.kind==='P_ONLY'?1400:800);t+=2){const i=Math.round((X+t)/2);if(i<=n)arr[i]+=val(c.beat,t)}if(c.beat.fib||c.beat.fl)for(let t=0;t<c.rr;t+=2){const i=Math.round((X+t)/2);if(i<=n)arr[i]+=bgw(c.beat,X+t)}X+=Math.round(c.rr/10)*10}
+ const i0=Math.round(LEAD/2);let d=`M${120*K} ${Zy}H${LEAD*K}`;for(let i=i0;i<=n;i++)d+='L'+(i*2*K).toFixed(1)+' '+(Zy-arr[i]*60*Z).toFixed(1);
+ const cal=`M${40*K} ${Zy}V${Zy-60*Z}H${120*K}V${Zy}`;/* 較正波は左から1mm、幅2mm、波形開始まで1mmのすき間 */
+ const grid=true;
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><pattern id="gmS" width="${6*Z}" height="${6*Z}" patternUnits="userSpaceOnUse"><path d="M${6*Z} 0V${6*Z}H0" fill="none" stroke="#f3c9cf" stroke-width=".6"/></pattern><pattern id="gMS" width="${30*Z}" height="${30*Z}" patternUnits="userSpaceOnUse"><path d="M${30*Z} 0V${30*Z}H0" fill="none" stroke="#e49aa6" stroke-width="1"/></pattern></defs><rect width="${W}" height="${H}" fill="#fffdfb"/>${grid?`<rect width="${W}" height="${H-(ex_?20:0)}" fill="url(#gmS)"/><rect width="${W}" height="${H-(ex_?20:0)}" fill="url(#gMS)"/>`:''}<path d="${cal}" fill="none" stroke="#111" stroke-width="1.6"/><path d="${d}" fill="none" stroke="#111" stroke-width="1.7" stroke-linejoin="round"/>${ex_?`<text x="6" y="18" font-size="15" font-weight="700" font-family="sans-serif">${curLead}</text>`:''}${ex_?`<text x="8" y="${H-6}" font-size="11" fill="#555" font-family="sans-serif">© ECG Maker  https://claude.ai/artifact/PdL5QBWhesT53N1Xr3xZ8r  ／ 25mm/s, 10mm/mV</text>`:''}</svg>`}
+function renderStrip(){const g=stripGeom(),sl=$('#strip').scrollLeft;SZY=g.top;SH=g.H;$('#strip').innerHTML=seq.length?`<div style="width:max-content;position:relative"><div style="position:sticky;left:0;width:0;height:0;overflow:visible;z-index:2"><span style="position:absolute;left:6px;top:4px;font:700 23px sans-serif;color:#111;background:#fffdfbcc;padding:0 6px;border-radius:4px;white-space:nowrap">${curLead}</span>${stRead?`<span style="position:absolute;left:56px;top:4px;font:600 13px/1.4 sans-serif;color:var(--bg);background:var(--ink);padding:3px 9px;border-radius:8px;white-space:nowrap;pointer-events:none">${stRead}</span>`:''}</div>${stripSVG(false).replace('</svg>',stripOverlay()+'</svg>')}${stripZones()}${stripHandles()}${stripTools()}</div>`:'';updTb();$('#strip').scrollLeft=sl;requestAnimationFrame(syncScb)}
+const LAY=[['Ⅰ','V1'],['Ⅱ','V2'],['Ⅲ','V3'],['aVR','V4'],['aVL','V5'],['aVF','V6']];let HR=75,g3=true,longLead='V1';
+function twelveSVG(ex_){const RH=110,P=20,CW=636,W=1376,H=8*RH+48+(ex_?26:6),TL={};LEADS.forEach(L=>TL[L]=timeline(L));
+ const ampMax=L=>Math.max(0,...TL[L].flatMap(([,b])=>[...Object.values(b.comps).filter(c=>c.on).map(c=>Math.abs(c.a)),...b.subs.filter(x=>x.on).map(x=>Math.abs(x.a))])),half=L=>L[0]==='V'?LEADS.slice(6).some(x=>ampMax(x)>1.6):ampMax(L)>1.6,tr=(L,ox,oy,t0,t1)=>{const sc=half(L)?20:40;let d='',p=0;for(let t=t0;t<=t1;t+=3){let v=0;let ls=null;for(const [s,b,r] of TL[L]){if(s>t)break;ls=[s,b,r];if(t-s<=800)v+=val(b,t-s)}if(ls&&(ls[1].fib||ls[1].fl)&&t-ls[0]<ls[2])v+=bgw(ls[1],t);d+=(p++?'L':'M')+(ox+(t-t0)*.1).toFixed(1)+' '+(oy-v*sc).toFixed(1)}return d};
+ const path=d=>`<path d="${d}" fill="none" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/>`,lab=(x,y,L)=>`<text x="${x}" y="${y}" font-size="18" font-weight="700" font-family="sans-serif" fill="#111">${L}</text>`;
+ let g='';
+ LAY.forEach((row,r)=>row.forEach((L,c)=>{const ox=P+c*(CW+64),oy=r*RH+20+RH/2;g+=path(tr(L,ox+36,oy,0,6000))+lab(ox+14,r*RH+34,L)+path(`M${ox+2} ${oy}V${oy-(half(L)?20:40)}H${ox+10}V${oy}`)+(half(L)?`<text x="${ox+2}" y="${oy-24}" font-size="9" fill="#555" font-family="sans-serif">5mm/mV</text>`:'');if(c)g+=`<line x1="${ox}" x2="${ox}" y1="${oy-14}" y2="${oy+14}" stroke="#111"/>`;if(!ex_)g+=`<rect x="${c*698+3}" y="${r*RH+12}" width="692" height="${RH+2}" fill="transparent" stroke="var(--ac)" stroke-width="0" style="cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none" onpointerdown="this.setAttribute('stroke-width','5')" onpointerup="this.setAttribute('stroke-width','0')" onpointerleave="this.setAttribute('stroke-width','0')" onclick="editLead('${L}')"/>`}));
+ ['Ⅱ',longLead].forEach((L,i)=>{const oy=(6+i)*RH+20+RH/2;g+=path(tr(L,P+36,oy,0,13000))+path(`M${P+2} ${oy}V${oy-(half(L)?20:40)}H${P+10}V${oy}`)+(half(L)?`<text x="${P+2}" y="${oy-24}" font-size="9" fill="#555" font-family="sans-serif">5mm/mV</text>`:'')+lab(P+14,(6+i)*RH+34,L);if(!ex_)g+=`<rect x="3" y="${(6+i)*RH+12}" width="1390" height="${RH+2}" fill="transparent" stroke="var(--ac)" stroke-width="0" style="cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none" onpointerdown="this.setAttribute('stroke-width','5')" onpointerup="this.setAttribute('stroke-width','0')" onpointerleave="this.setAttribute('stroke-width','0')" onclick="editLead('${L}')"/>`});
+ const grid=g3||ex_;
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><pattern id="gmT" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M4 0V4H0" fill="none" stroke="#f3c9cf" stroke-width=".5"/></pattern><pattern id="gMT" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0V20H0" fill="none" stroke="#e49aa6" stroke-width=".9"/></pattern></defs><rect width="${W}" height="${H}" fill="#fffdfb"/>${grid?`<rect width="${W}" height="${H}" fill="url(#gmT)"/><rect width="${W}" height="${H}" fill="url(#gMT)"/>`:''}${g}<text x="${W-10}" y="${H-8}" font-size="20" font-weight="700" fill="#555" text-anchor="end" font-family="sans-serif">© ECG Maker</text>${ex_?`<text x="230" y="${H-8}" font-size="11" fill="#555" font-family="sans-serif">https://claude.ai/artifact/PdL5QBWhesT53N1Xr3xZ8r  ／ HR ${HR}/min</text>`:''}<text x="${P}" y="${H-8}" font-size="11" fill="#555" font-family="sans-serif">10mm/1mV　25mm/s</text></svg>`}
+function render3(){const c=$('#s3c');
+ c.innerHTML=`${menuHTML()}<div id="lm3" class="hint" style="color:var(--ac2)"></div><div id="tw" style="overflow-x:auto;border:1px solid var(--ln)"></div><div style="display:flex;justify-content:space-between;margin-top:10px"><button class="b" style="border-radius:0" onclick="resetAll()">全誘導を成人正常に戻す</button><button class="b" style="border-radius:0" onclick="isPro?svg2png(twelveAny(true)):($('#lm3').textContent='🔒 12誘導の画像出力はProプランの機能です')">${isPro?'':'🔒'}画像を表示（保存用）</button></div>`;drawTW()}
+function drawTW(){$('#tw').innerHTML=twelveAny(false)}
+/* 各誘導の編集画面：波形の直接タッチ編集（第1段階）。selB=選択中の拍、selK=P/QRS/ST/T/U/beat(1拍の枠)。stripSVGの座標(K=.15px/ms、基線y=200、60px/mV)に合わせる */
+let selB=null,selK=null,stDrag=null,stBlank=null,hist=[],stRead='',stH=null,lastTap=null;const snapOn=true/* マス吸着は常時ON */,SLEAD=160;let ZOOM=1.38,SK=.414,SV=165.6,SZY=190,SH=320;
+function syncScb(){const st=$('#strip'),r=$('#scb input');if(!st||!r)return;const m=st.scrollWidth-st.clientWidth;r.disabled=m<=0;r.value=m>0?Math.round(st.scrollLeft/m*1000):0}
+function scrollStrip(v){const st=$('#strip');st.scrollLeft=(st.scrollWidth-st.clientWidth)*v/1000}
+function setZoom(z,cx){z=Math.max(.6,Math.min(3,z));const st=$('#strip'),r=z/ZOOM,sl=st.scrollLeft,rect=st.getBoundingClientRect(),px=cx==null?rect.width/2:cx-rect.left;ZOOM=z;SK=.3*z;SV=120*z;renderStrip();st.scrollLeft=(sl+px)*r-px;syncScb()}
+function beatX(i){let X=SLEAD+((seq[0]&&seq[0].off)||0);for(let j=0;j<i;j++)X+=Math.round(seq[j].rr/10)*10;return X}
+function beatSegs(b){const c=b.comps,o={},q=['Q','R','S'].filter(k=>c[k].on);
+ if(c.P.on)o.P=[c.P.t-2*c.P.w,c.P.t+2*c.P.w];if(q.length)o.QRS=[Math.min(...q.map(k=>c[k].t-2*c[k].w)),Math.max(...q.map(k=>c[k].t+2*c[k].w))];
+ if(c.T.on)o.T=[c.T.t-2*c.T.w,c.T.t+2*c.T.w];if(c.U.on)o.U=[c.U.t-2*c.U.w,c.U.t+2*c.U.w];
+ if(o.QRS&&o.T&&o.T[0]>o.QRS[1])o.ST=[o.QRS[1],o.T[0]];return o}
+const segSpan=sg=>{const a=Object.values(sg);return[Math.min(...a.map(v=>v[0])),Math.max(...a.map(v=>v[1]))]};
+function pPrime(i){const c=seq[i];if(!c||c.kind!=='P_ONLY'||!c.beat.comps.P.on)return false;const px=beatX(i)+c.beat.comps.P.t;return seq.some((o,j)=>{if(j===i)return false;const sg=beatSegs(o.beat);return sg.QRS&&px>=beatX(j)+sg.QRS[0]&&px<=beatX(j)+sg.QRS[1]})}
+function stripOverlay(){if(selB==null||!seq[selB])return'';const b=seq[selB].beat,X=beatX(selB),sg=beatSegs(b);if(!Object.keys(sg).length)return'';
+ if(selK==='beat'){const[a,z]=segSpan(sg),col=pPrime(selB)?'#ea580c':'var(--ac)';return`<rect x="${((X+a)*SK-8).toFixed(1)}" y="8" width="${((z-a)*SK+16).toFixed(1)}" height="${SH-16}" rx="10" fill="${col}" fill-opacity=".08" stroke="${col}" stroke-width="2.5"/>`}
+ const r=sg[selK];if(!r)return'';let d='';for(let t=Math.max(0,r[0]);t<=Math.min(800,r[1]);t+=2)d+=(d?'L':'M')+((X+t)*SK).toFixed(1)+' '+(SZY-val(b,t)*SV).toFixed(1);
+ return`<path d="${d}" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`}
+function stripZones(){let h='';seq.forEach((c,i)=>{const sg=beatSegs(c.beat),X=beatX(i);if(!Object.keys(sg).length)return;
+ const zone=(k,t0,t1)=>{let l=(X+t0)*SK,w=(t1-t0)*SK;if(w<30){l-=(30-w)/2;w=30}return`<div class="z" data-i="${i}" data-k="${k}" style="left:${l.toFixed(1)}px;top:0px;width:${w.toFixed(1)}px;height:${SH}px"></div>`};
+ h+=zone('beat',...segSpan(sg));if(selK==='beat'&&selB===i){const[a,z]=segSpan(sg);h+=`<div class="z" data-i="${i}" data-k="beat" style="left:${((X+a)*SK-8).toFixed(1)}px;top:0px;width:${((z-a)*SK+16).toFixed(1)}px;height:${SH}px"></div>`}['U','ST','T','P','QRS'].forEach(k=>{if(sg[k])h+=zone(k,...sg[k])})});return h}
+function stripTools(){if(selK!=='beat'||selB==null||!seq[selB])return'';const sg=beatSegs(seq[selB].beat);if(!Object.keys(sg).length)return'';const[,z]=segSpan(sg);
+ return`<div class="bt" style="left:${((beatX(selB)+z)*SK-84).toFixed(1)}px;top:4px"><button class="b" title="複製" onclick="pushHist(JSON.stringify(seq));selB=${selB+1};copyCard(${selB})">⧉</button><button class="b" title="削除" onclick="pushHist(JSON.stringify(seq));delCard(${selB});selB=selK=null;renderStrip()">×</button></div>`}
+function syncHR(){HR=Math.round(60000*seq.filter(c=>!NOQRS.includes(c.kind)).length/seq.reduce((s,c)=>s+c.rr,0))||75}
+/* 元に戻す・マス吸着・ドラッグ中の測定値（PQ=P波始まり→QRS始まり、QRS幅、QT=QRS始まり→T波終わり、RR=前の拍との間隔） */
+/* ダブルタップの○（ハンドル）：頂点＝高さ、基線との接点＝幅、ST＝STレベル。*/
+function stripHandles(){if(selK!=='h'||selB==null||!seq[selB])return'';const b=seq[selB].beat,X=beatX(selB),C=b.comps;let h='';
+ const y=t=>(SZY-val(b,Math.max(0,Math.min(800,t)))*SV).toFixed(1),H=(x,yy,a)=>`<div class="h" ${a} style="left:${x.toFixed(1)}px;top:${yy}px"><i></i></div>`;
+ ['P','Q','R','S','T','U'].forEach(k=>{const c=C[k];if(!c.on)return;h+=H((X+c.t)*SK,y(c.t),`data-t="p" data-k="${k}" data-l="${k==='P'&&pPrime(selB)?"P'":k}"`);
+  (k==='T'?[1]:k==='P'||k==='U'?[-1,1]:[]).forEach(s=>h+=H((X+c.t+s*2*c.w)*SK,y(c.t+s*2*c.w),`data-t="w" data-k="${k}" data-s="${s}"`))});
+ if(C.Q.on||C.R.on||C.S.on){const j=jOf(b)+(b.sj?0:15);h+=H((X+j)*SK,y(j),'data-t="j" data-k="J" data-l="J"')}return h}
+const jOf=b=>b.J||b.comps.S.t+12;
+const snapA=(v,s)=>snapOn?+(Math.round(v/s)*s).toFixed(2):Math.round(v*100)/100;
+/* P波追加・QRS波追加：選択中の拍があればその拍(の次)、なければ末尾が対象。QRS波追加はQRSだけ（P・T・STは付けない） */
+function putBeat(c,at){pushHist(JSON.stringify(seq));seq.splice(at,0,c);syncHR();renderRC()}
+function showBeat(i,k){selB=i;selK=k;renderStrip();$('#strip').scrollLeft=Math.max(0,beatX(i)*SK-60)}
+function addQRS(){if(seq.length>=40)return;const at=selB!=null&&seq[selB]?selB+1:seq.length,b=leadBeat(curLead);b.comps.P.on=0;b.comps.T.on=0;b.comps.U.on=0;b.st.on=0;
+ putBeat({id:cnt++,name:'QRS波',kind:'custom',rr:(seq[at-1]||seq[0]||{rr:800}).rr,beat:b},at);showBeat(at,'beat')}
+function addP(){const P=()=>{const p=clone(leadBeat(curLead).comps.P);p.on=1;return p};
+ let i=selB!=null&&seq[selB]?selB:seq.findIndex(c=>!c.beat.comps.P.on&&!NOQRS.includes(c.kind));
+ if(i>=0&&!seq[i].beat.comps.P.on){pushHist(JSON.stringify(seq));const c=seq[i];c.beat.comps.P=P();c.kind=JSON.stringify(c.beat)===JSON.stringify(leadBeat(curLead))?'normal':'custom';syncHR();renderRC();showBeat(i,'P');return}
+ if(seq.length>=40)return;const at=selB!=null&&seq[selB]?selB+1:seq.length,b=noQRS(leadBeat(curLead));b.comps.P=P();
+ putBeat({id:cnt++,name:'脱落P波',kind:'P_ONLY',rr:(seq[at-1]||seq[0]||{rr:800}).rr,beat:b},at);showBeat(at,'P')}
+function pushHist(js){edited=true;hist.push(js);if(hist.length>30)hist.shift();updTb()}
+function undoStrip(){if(!hist.length)return;seq.splice(0,seq.length,...JSON.parse(hist.pop()));selB=selK=null;stRead='';syncHR();renderRC();renderStrip()}
+function updTb(){const u=$('#undoBtn');if(u)u.disabled=!hist.length}
+function readout(i){const sg=beatSegs(seq[i].beat),ms=v=>v==null?'―':`${Math.round(v)}ms(${+(v/40).toFixed(1)}マス)`,qs=sg.QRS?sg.QRS[0]:null;
+ stRead=`PQ ${ms(sg.P&&qs!=null?qs-sg.P[0]:null)}　QRS ${ms(sg.QRS?sg.QRS[1]-qs:null)}<br>QT ${ms(sg.T&&qs!=null?sg.T[1]-qs:null)}　RR ${ms(i?seq[i-1].rr:seq[i].rr)}`}
+function snapQ(mode,sg,dt){const g=40,r=v=>Math.round(v/g)*g;
+ if(mode==='QRS'&&sg.P&&sg.QRS){const p=sg.QRS[0]-sg.P[0];return r(p+dt)-p}
+ if(mode==='P'&&sg.P&&sg.QRS){const p=sg.QRS[0]-sg.P[0];return p-r(p-dt)}
+ if(mode==='T'&&sg.T&&sg.QRS){const p=sg.T[1]-sg.QRS[0];return r(p+dt)-p}
+ return r(dt)}
+(()=>{const st=$('#strip'),pts=new Map();let pinch=null;
+ st.addEventListener('scroll',syncScb);st.addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();setZoom(ZOOM*(e.deltaY<0?1.1:.9),e.clientX)}},{passive:false});
+ st.addEventListener('pointerdown',e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===2){const a=[...pts.values()];pinch={d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),z:ZOOM,cx:(a[0].x+a[1].x)/2};stDrag=stH=stBlank=null;return}if(e.target.closest('button'))return;
+  const hh=e.target.closest('.h');if(hh){stH={i:selB,k:hh.dataset.k,t:hh.dataset.t,side:+hh.dataset.s||0,x0:e.clientX,y0:e.clientY,moved:false,snap:clone(seq[selB].beat),pre:JSON.stringify(seq)};if(st.setPointerCapture)st.setPointerCapture(e.pointerId);e.preventDefault();return}
+  const z=e.target.closest('.z');
+  if(!z){stBlank={x:e.clientX,y:e.clientY};return}
+  const i=+z.dataset.i,k=z.dataset.k;stDrag={i,k,x0:e.clientX,moved:false,was:selB===i&&selK===k,mode:selB===i&&selK==='beat'?'beat':k,snap:clone(seq[i].beat),rr0:i?seq[i-1].rr:0,off0:(seq[0]&&seq[0].off)||0,pre:JSON.stringify(seq)};
+  if(stDrag.mode!=='beat'&&k!=='beat'){selB=i;selK=k;renderStrip()}
+  if(st.setPointerCapture)st.setPointerCapture(e.pointerId);e.preventDefault()});
+ st.addEventListener('pointermove',e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pinch&&pts.size===2){const a=[...pts.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch.d>0)setZoom(pinch.z*d/pinch.d,(a[0].x+a[1].x)/2);return}const hd=stH;
+  if(hd){const dx=e.clientX-hd.x0,dy=e.clientY-hd.y0;if(!hd.moved&&Math.hypot(dx,dy)<4)return;if(hd.t==='p'&&(hd.k==='Q'||hd.k==='S')&&!hd.lock){if(Math.hypot(dx,dy)<8)return;hd.lock=Math.abs(dx)>Math.abs(dy)?'x':'y'}hd.moved=true;if(!hd.pushed){pushHist(hd.pre);hd.pushed=true}
+   const b=clone(hd.snap),k=hd.k;let tx='';
+   if(hd.t==='j'){const sg=beatSegs(hd.snap),lo=Math.max(sg.QRS?sg.QRS[0]+20:50,hd.snap.comps.S.on?hd.snap.comps.S.t+6:0),hi=sg.T?sg.T[0]-20:780;b.st.on=1;b.sj=1;b.st.a=Math.max(-.5,Math.min(.5,snapA(hd.snap.st.a-dy/SV,.05)));b.J=Math.max(lo,Math.min(hi,Math.round((jOf(hd.snap)+dx/SK)/4)*4));tx=`J点 ST ${(b.st.a*10).toFixed(1)}マス`}
+   else{const c=b.comps[k],c0=hd.snap.comps[k];if(hd.t==='p'){if(hd.lock!=='x')c.a=Math.max(-3,Math.min(3,snapA(c0.a-dy/SV,.1)));
+    if(hd.lock==='x'){let t=Math.round((c0.t+dx/SK)/4)*4;const R=b.comps.R;if(R.on)t=k==='Q'?Math.min(t,R.t-4):Math.max(t,R.t+4);c.t=Math.max(10,Math.min(790,t));b.tri=1;if(k==='S'&&b.J&&b.J<c.t+6)b.J=c.t+6}}else{const w=c0.w+hd.side*dx/SK/2;c.w=Math.max(3,Math.min(80,snapOn?Math.round(w/5)*5:Math.round(w)))}tx=`${k} 高さ ${(c.a*10).toFixed(1)}マス　幅 ${Math.round(4*c.w)}ms`}
+   seq[hd.i].beat=b;readout(hd.i);stRead+='<br>'+tx;renderStrip();return}
+  const d=stDrag;if(!d)return;const dx=e.clientX-d.x0;if(!d.moved&&Math.abs(dx)<5)return;d.moved=true;if(!d.pushed){pushHist(d.pre);d.pushed=true}const dt=dx/SK;
+  if(d.mode==='beat'){const g=snapOn?40:10;if(!d.i){seq[0].off=Math.max(0,Math.min(800,Math.round((d.off0+dt)/g)*g));readout(0);renderStrip();return}seq[d.i-1].rr=Math.max(seq[d.i].kind==='P_ONLY'?40:200,Math.min(6000,Math.round((d.rr0+dt)/(snapOn?40:10))*(snapOn?40:10)));syncHR();renderRC();readout(d.i);renderStrip();return}
+  if(!['P','QRS','T'].includes(d.mode))return;
+  const b=clone(d.snap),C=b.comps,ks=d.mode==='QRS'?['Q','R','S']:[d.mode],ts=ks.map(k=>C[k].t);
+  const wide=d.mode==='P'&&seq[d.i].kind==='P_ONLY',q=Math.max((wide?-600:10)-Math.min(...ts),Math.min((wide?1400:790)-Math.max(...ts),snapOn?snapQ(d.mode,beatSegs(d.snap),dt):Math.round(dt/4)*4));
+  ks.forEach(k=>C[k].t+=q);if(d.mode==='QRS'&&b.J)b.J+=q;seq[d.i].beat=b;readout(d.i);renderStrip()});
+ const end=e=>{pts.delete(e.pointerId);if(pinch){if(pts.size<2)pinch=null;return}
+  if(stH){const d=stH;stH=null;stRead='';if(d.moved){const c=seq[d.i];c.kind=JSON.stringify(c.beat)===JSON.stringify(leadBeat(curLead))?'normal':'custom'}renderStrip();return}
+  if(stBlank){const m=Math.hypot(e.clientX-stBlank.x,e.clientY-stBlank.y)<6;stBlank=null;if(m&&selB!=null){selB=selK=null;renderStrip()}return}
+  const d=stDrag;if(!d)return;stDrag=null;stRead='';
+  if(!d.moved){const now=Date.now();if(lastTap&&lastTap.i===d.i&&now-lastTap.t<350){selB=d.i;selK='h';lastTap=null}else{if(d.k==='beat'||d.was){selB=d.i;selK='beat'}lastTap={i:d.i,t:now}}renderStrip();return}
+  if(d.mode==='beat'){syncHR();renderRC()}else{const c=seq[d.i];c.kind=JSON.stringify(c.beat)===JSON.stringify(leadBeat(curLead))?'normal':'custom'}
+  renderStrip()};
+ st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end)})();
+function editLead(L){if(!isPro&&!FREE.includes(L)){$('#lm3').textContent='🔒 '+L+'誘導の編集はProプランで利用できます（FreeはⅡ誘導のみ）。';return}const nx=strips[L]||defStrip(L);strips[curLead]=seq;curLead=L;seq=nx;HR=Math.round(60000*seq.filter(c=>!NOQRS.includes(c.kind)).length/seq.reduce((s,c)=>s+c.rr,0))||75;go(2)}
+function svg2png(s){const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width*2;c.height=im.height*2;const x=c.getContext('2d');x.scale(2,2);x.drawImage(im,0,0);$('#mi').src=c.toDataURL('image/png');$('#modal').style.display='flex'};im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s)}
+let strips={};
+let COND='正常';
+/* QRS形の表：各誘導の波 [QRS始まりからの時間ms, 高さmm(負=下向き), σms]。x=追加の山(R'・分裂・結節)。QRS約0.12秒の完全ブロック */
+const CT={RBBB:{"Ⅰ":{"q":[10,-1,4],"r":[28,6,7],"s":[92,-3,20],"T":3},"Ⅱ":{"r":[28,8,7],"s":[85,-2,14],"T":3},"Ⅲ":{"r":[28,4,7],"s":[55,-1,8],"x":[[92,2,10]],"T":1},"aVR":{"q":[12,-2,4],"r":[95,3.5,20],"T":-2},"aVL":{"r":[28,2,7],"s":[92,-3,20],"T":1},"aVF":{"r":[28,5,7],"s":[85,-1.5,14],"T":2},"V1":{"r":[22,3,7],"s":[50,-2.5,8],"x":[[100,11,16]],"T":-3,"ST":-1},"V2":{"r":[22,5,7],"s":[52,-8,9],"x":[[98,8,14]],"T":-1},"V3":{"r":[22,8,7],"s":[55,-9,9],"x":[[98,2,12]],"T":1.5},"V4":{"r":[28,12,8],"s":[85,-5,14],"T":3},"V5":{"q":[10,-1,4],"r":[28,12,8],"s":[96,-3.5,27],"T":3},"V6":{"q":[10,-1,4],"r":[28,9,8],"s":[96,-3,27],"T":3}},
+LBBB:{"Ⅰ":{"r":[42,5.3,14],"x":[[70,5.3,14,"R幅広"]],"T":-2.5,"ST":-1},"Ⅱ":{"r":[52,5,14],"x":[[72,1,3.5,"結節"]],"T":-1.5,"ST":-0.5},"Ⅲ":{"s":[58,-5,18],"T":1,"ST":0.5},"aVR":{"s":[58,-9,20],"T":3,"ST":1},"aVL":{"r":[42,3.6,14],"x":[[70,3.6,14,"R幅広"]],"T":-3,"ST":-1},"aVF":{"r":[40,3,10],"s":[88,-3,16],"T":-0.5},"V1":{"r":[18,1,5],"s":[72,-20,32],"T":5,"ST":3},"V2":{"r":[18,1.5,5],"s":[72,-24,32],"T":6,"ST":3},"V3":{"r":[20,2.5,6],"s":[66,-18,22],"T":5,"ST":2},"V4":{"r":[40,8,12],"s":[88,-10,18],"T":-2,"ST":-0.5},"V5":{"r":[50,10,9],"x":[[70,8,7,"R分裂"]],"T":-3.5,"ST":-1.5},"V6":{"r":[50,9,9],"x":[[70,7,7,"R分裂"]],"T":-3,"ST":-1}}};
+/* 追加のQRS形：脚枝ブロック(LAH/LPH＝QRS約0.09秒)と2枝ブロック(RBBB+LAH/LPH＝0.12秒)。表の形式はRBBB/LBBBと同じ */
+const CTD={RBBB:120,LBBB:120,LAH:90,LPH:90,'RBBB+LAH':120,'RBBB+LPH':120};
+CT.LAH={'Ⅰ':{q:[8,-.8,4],r:[30,10,7],T:3},'Ⅱ':{r:[22,2,6],s:[54,-7,9],T:1},'Ⅲ':{r:[22,2,6],s:[54,-12,9],T:-1},aVR:{r:[22,2,6],s:[54,-3,9],T:-2},aVL:{q:[8,-.8,4],r:[30,12,7],T:2},aVF:{r:[22,2,6],s:[54,-9,9],T:.5},
+ V1:{r:[22,2,6],s:[50,-10,9],T:1},V2:{r:[22,4,6],s:[50,-14,9],T:5,ST:1},V3:{r:[22,7,6],s:[52,-10,9],T:5},V4:{r:[28,14,7],s:[56,-3,9],T:5},V5:{q:[8,-.8,4],r:[28,13,7],s:[56,-1.5,9],T:4},V6:{q:[8,-.8,4],r:[28,10,7],s:[56,-1,9],T:3.5}};
+CT.LPH={'Ⅰ':{r:[22,2,6],s:[52,-6,9],T:1},'Ⅱ':{q:[8,-.8,4],r:[30,8,7],T:2},'Ⅲ':{q:[8,-1,4],r:[30,12,7],T:2.5},aVR:{r:[22,1,6],s:[52,-5,9],T:-2},aVL:{r:[22,1.5,6],s:[52,-8,9],T:0},aVF:{q:[8,-.8,4],r:[30,10,7],T:2.5},
+ V1:{r:[22,1,6],s:[52,-6,9],T:1},V2:{r:[22,2,6],s:[52,-10,9],T:4},V3:{r:[22,4,6],s:[52,-10,9],T:4},V4:{r:[26,6,7],s:[54,-8,9],T:3},V5:{r:[26,6,7],s:[54,-6,9],T:2.5},V6:{r:[26,5,7],s:[54,-5,9],T:2}};
+CT['RBBB+LAH']=Object.assign({},CT.RBBB,{'Ⅰ':{q:[8,-.8,4],r:[32,8,7],s:[90,-3,18],T:1},'Ⅱ':{r:[26,2,6],s:[75,-7,15],x:[[95,1.5,5,'結節']],T:.5},'Ⅲ':{r:[26,2,6],s:[75,-10,15],T:-1},aVR:{q:[10,-2,4],r:[98,4,18],T:-1},aVL:{q:[8,-.8,4],r:[34,10,7],s:[92,-2,18],T:1},aVF:{r:[26,2,6],s:[75,-8,15],T:0}});
+CT['RBBB+LPH']=Object.assign({},CT.RBBB,{'Ⅰ':{r:[26,2,6],s:[85,-6,18],T:0},'Ⅱ':{q:[8,-.8,4],r:[34,8,7],s:[92,-2,18],T:1},'Ⅲ':{q:[8,-1,4],r:[34,12,7],s:[92,-2,18],T:1},aVR:{q:[10,-2,4],r:[98,4,18],T:-1},aVL:{r:[26,1.5,6],s:[85,-8,18],T:0},aVF:{q:[8,-.8,4],r:[34,10,7],s:[92,-2,18],T:1}});
+/* WPW症候群A/B/C型（Gemini枝）：CT/CTDはmm・ms単位。デルタ波＝qの山、PR=100ms */
+Object.assign(CTD,{WPW_A:136,WPW_B:136,WPW_C:136});
+Object.assign(CT,{
+  // A型（左側副伝導路）: V1〜V6で陽性デルタ波・R優位（V1はRs型）
+  WPW_A: {
+    'Ⅰ':  { q: [8,  2.2, 15], r: [46, 10, 8],  T: -2.5, ST: -0.8 },
+    'Ⅱ':  { q: [8,  2.0, 15], r: [46, 12, 8],  T: -2.0, ST: -0.5 },
+    'Ⅲ':  { q: [8,  1.2, 15], r: [44, 6,  8],  s: [90, -3, 12], T: -1.0 },
+    'aVR':{ q: [8, -1.8, 15], s: [60, -9, 10], T:  2.0, ST:  0.5 },
+    'aVL':{ q: [8,  1.5, 15], r: [46, 6,  8],  T: -1.5, ST: -0.5 },
+    'aVF':{ q: [8,  1.8, 15], r: [46, 10, 8],  T: -1.5, ST: -0.5 },
+    'V1': { q: [8,  2.5, 15], r: [48, 11, 8],  T: -2.5, ST: -1.0 },
+    'V2': { q: [8,  3.0, 15], r: [50, 15, 8],  T: -2.0, ST: -0.8 },
+    'V3': { q: [8,  3.2, 15], r: [52, 18, 8],  T: -2.5, ST: -1.0 },
+    'V4': { q: [8,  3.0, 15], r: [54, 19, 8],  T: -3.0, ST: -1.2 },
+    'V5': { q: [8,  2.5, 15], r: [54, 16, 8],  T: -2.5, ST: -1.0 },
+    'V6': { q: [8,  2.0, 15], r: [52, 12, 8],  T: -2.0, ST: -0.8 }
+  },
+
+  // B型（右側副伝導路）: V1・V2でrS型（R < S、陰性デルタ波）、V4〜V6で高いR波＋陽性デルタ波
+  WPW_B: {
+    'Ⅰ':  { q: [8,  2.2, 15], r: [46, 10, 8],  T: -2.0, ST: -0.5 },
+    'Ⅱ':  { q: [8,  1.5, 15], r: [46, 10, 8],  s: [88, -3, 10], T:  1.5 },
+    'Ⅲ':  { q: [8, -1.5, 15], s: [58, -9, 11], T:  2.0 },
+    'aVR':{ q: [8, -1.5, 15], s: [58, -9, 10], T:  1.5 },
+    'aVL':{ q: [8,  2.2, 15], r: [46, 8,  8],  T: -1.5, ST: -0.5 },
+    'aVF':{ q: [8,  1.0, 15], r: [46, 6,  8],  s: [88, -4, 11], T:  1.5 },
+    'V1': { q: [8, -2.5, 15], r: [28, 2,  6],  s: [66, -16, 12], T: 3.0, ST: 0.8 },
+    'V2': { q: [8, -2.0, 15], r: [30, 4,  6],  s: [68, -15, 12], T: 3.5, ST: 0.8 },
+    'V3': { q: [8,  1.5, 15], r: [48, 11, 8],  s: [90, -6, 10],  T: 2.0 },
+    'V4': { q: [8,  2.8, 15], r: [52, 18, 8],  T: -2.5, ST: -1.0 },
+    'V5': { q: [8,  3.0, 15], r: [54, 19, 8],  T: -3.0, ST: -1.2 },
+    'V6': { q: [8,  2.5, 15], r: [54, 15, 8],  T: -2.5, ST: -1.0 }
+  },
+
+  // C型（中隔・後中隔副伝導路）: V1でQS型（r波なし・陰性デルタ波）、Ⅱ・Ⅲ・aVFでもQS型、V2〜V3で早期移行
+  WPW_C: {
+    'Ⅰ':  { q: [8,  1.8, 15], r: [48, 9,  8],  T: -1.5, ST: -0.5 },
+    'Ⅱ':  { q: [8, -2.2, 15], s: [60, -8, 11], T:  1.5, ST:  0.5 },
+    'Ⅲ':  { q: [8, -2.8, 15], s: [62, -12, 12], T: 2.0, ST:  0.8 },
+    'aVR':{ q: [8, -1.2, 15], r: [46, 4,  8],  s: [88, -4, 10], T:  1.0 },
+    'aVL':{ q: [8,  2.2, 15], r: [48, 10, 8],  T: -2.0, ST: -0.5 },
+    'aVF':{ q: [8, -2.5, 15], s: [62, -10, 12], T: 2.0, ST:  0.5 },
+    'V1': { q: [8, -3.5, 15], s: [64, -15, 12], T: 3.0, ST:  1.0 },
+    'V2': { q: [8,  1.5, 15], r: [46, 10, 8],  s: [88, -7, 10], T:  2.5 },
+    'V3': { q: [8,  2.5, 15], r: [50, 15, 8],  T: -1.5, ST: -0.5 },
+    'V4': { q: [8,  2.8, 15], r: [52, 18, 8],  T: -2.5, ST: -1.0 },
+    'V5': { q: [8,  2.5, 15], r: [54, 16, 8],  T: -2.5, ST: -1.0 },
+    'V6': { q: [8,  2.0, 15], r: [52, 13, 8],  T: -2.0, ST: -0.8 }
+  }
+});
+function applyWpwPost(b){const c=b.comps,qs=c.Q.on?c.Q.t-2*c.Q.w:c.R.t-2*c.R.w;c.P.t=Math.max(20,qs-100+2*c.P.w);b.isWpw=true;return b}
+/* 1拍編集：Q波を動かす。WPWの拍だけ、デルタ波のすそ野(w)とP波位置が連動 */
+function syncWpwOnQChange(b,prev,t){const Q=b.comps.Q,P=b.comps.P,dt=t-prev;Q.t=t;if(!b.isWpw)return;Q.w=Math.max(4,Math.min(30,+(Q.w-dt*.25).toFixed(1)));if(P.on)P.t=Math.max(20,P.t+dt)}
+/* 肥大・電位のメニュー：誘導ごとの振幅(mm)を正常値に上書き。QRS幅はHW。低電位差は正常値からの計算 */
+let HYP=null,AVB1=false;
+const HW={'左室肥大':2.5,'左室容量負荷':2.2,'肥大型心筋症':2.8,'低電位差':2};
+const HT={
+'左室肥大':{'Ⅰ':{R:8,S:.5,T:-1,ST:-.5},'Ⅱ':{R:14,S:.5,T:-2,ST:-1},'Ⅲ':{R:7,S:1,T:-1,ST:-.5},aVR:{R:1,S:9,T:1.5},aVL:{R:12,S:.5,T:-3,ST:-1},aVF:{R:11,S:.5,T:-1.5,ST:-.7},V1:{R:2,S:20,T:2},V2:{R:3,S:25,T:5},V3:{R:6,S:16,T:3},V4:{R:17,S:5,T:-2,ST:-1},V5:{R:30,S:2,T:-4,ST:-2},V6:{R:22,S:1,T:-3,ST:-1.5}},
+'左室容量負荷':{'Ⅰ':{Q:1.5,R:9,T:3},'Ⅱ':{R:14,T:4},'Ⅲ':{R:8,T:3},aVR:{R:1,S:9,T:-2.5},aVL:{Q:2,R:6,T:1.5},aVF:{R:12,T:3.5},V1:{R:4,S:18,T:1},V2:{R:6,S:22,T:6},V3:{R:9,S:14,T:7},V4:{R:24,S:4,T:8,U:-.5},V5:{Q:3,R:30,S:1.5,T:9,ST:1.5,U:-.5},V6:{Q:3,R:22,S:1,T:7,ST:1.2}},
+'肥大型心筋症':{'Ⅰ':{Q:.8,R:9,T:-2,ST:-1},'Ⅱ':{Q:1,R:14,T:-3,ST:-1.5},'Ⅲ':{Q:1,R:11,T:-2},aVR:{R:1,S:7,T:2},aVL:{Q:.5,R:3,T:.5},aVF:{Q:.8,R:12,T:-3,ST:-1},V1:{R:3,S:18,T:1},V2:{R:4,S:22,T:-2},V3:{R:6,S:16,T:-9,ST:-.5,U:-1},V4:{R:18,S:5,T:-10,ST:-.8,U:-1.5},V5:{R:26,S:2,T:-8,ST:-1,U:-1},V6:{R:18,S:1,T:-5,ST:-.8}}};
+function hypSpec(L){if(!HYP)return null;if(HYP!=='低電位差')return HT[HYP][L];
+ const n=NORM[L],v=L[0]==='V',f=v?.45:.28,m=v?9:4;return{P:n.P*.7,Q:n.Q*f,R:Math.min(n.R*f,m),S:Math.min(n.S*f,m),T:n.T*.4,ST:0}}
+function delayQRS(b,dt){['Q','R','S','T','U'].forEach(k=>b.comps[k].t+=dt);b.subs.forEach(x=>x.t+=dt);if(b.J)b.J+=dt}
+function applyCond(b,L){const sp=CT[COND][L],c=b.comps,dur=CTD[COND]||120,O=230+(AVB1?80:0);
+ const put=(k,w)=>{if(!w){c[k].on=0;return}c[k].on=1;c[k].t=O+w[0];c[k].a=w[1]/10;c[k].w=w[2]};
+ put('Q',sp.q);put('R',sp.r);put('S',sp.s);if(!sp.s)c.S.t=O+dur-12;
+ (sp.x||[]).forEach(w=>b.subs.push(sub(w[3]||'R’',O+w[0],w[1]/10,w[2])));
+ c.T.a=sp.T/10;c.T.w=40;c.T.t=O+dur+90+80;b.st.a=(sp.ST||0)/10;b.J=O+dur;c.U.on=0;c.P.t=70+2*c.P.w;if(COND.startsWith('WPW'))applyWpwPost(b);return b}
+function defStrip(L){return Array.from({length:8},()=>({id:cnt++,name:'洞調律',kind:'normal',rr:800,beat:leadBeat(L)}))}
+function getStrip(L){return L===curLead?seq:(strips[L]||(strips[L]=defStrip(L)))}
+function timeline(L){const s=getStrip(L),a=[];if(!s.length)return a;let t=-200+((s[0]&&s[0].off)||0),i=0;while(t<13600){const c=s[i%s.length];a.push([t,c.beat,c.rr]);t+=c.rr;i++}return a}
+function domAmp(L){const n=NORM[L];return (n.R>=n.S?1:-1)*Math.max(n.R,n.S)}
+function scaleBeat(b,f){b=clone(b);for(const k in b.comps)b.comps[k].a*=f;b.comps.P.a2*=f;b.subs.forEach(s=>s.a*=f);b.st.a*=f;b.spike.a*=f;return b}
+function hrPos(v){const p=[[30,0],[60,50],[100,76],[150,82],[200,88],[250,94],[300,100]];for(let i=1;i<p.length;i++)if(v<=p[i][0])return p[i-1][1]+(v-p[i-1][0])/(p[i][0]-p[i-1][0])*(p[i][1]-p[i-1][1]);return 100}
+function hrVal(x){const p=[[0,30],[50,60],[76,100],[82,150],[88,200],[94,250],[100,300]];for(let i=1;i<p.length;i++)if(x<=p[i][0])return Math.round(p[i-1][1]+(x-p[i-1][0])/(p[i][0]-p[i-1][0])*(p[i][1]-p[i-1][1]));return 300}
+function onHR(v){const k=HR/v;HR=v;seq.forEach(c=>c.rr=Math.max(160,Math.min(2400,Math.round(c.rr*k/10)*10)));render2()}
+function reflectToAllLeads(){if(!isPro){$('#am').textContent='🔒 全誘導への適用はProプランの機能です。';return}edited=true;strips[curLead]=seq;const src=domAmp(curLead);LEADS.forEach(L=>{if(L===curLead)return;strips[L]=seq.map(c=>({id:cnt++,name:c.name,kind:c.kind,ph:c.ph,off:c.off,rr:c.rr,beat:c.kind==='custom'?scaleBeat(c.beat,domAmp(L)/src):mk(c.kind,L,c.ph)}))});$('#am').textContent='✔ 心拍数・調律・拍の並びを全誘導に適用しました（形を変えた拍は、誘導の主振れ比で自動スケールした暫定形です）。'}
+function renderRC(){$('#rc').innerHTML=`<div style="text-align:right;margin-bottom:6px">HR <span id="hrVal" style="font-size:22px;font-weight:700">${HR}</span>/min</div><div style="position:relative;height:18px;font-size:11px;color:var(--mut);margin:0 10px">${[30,40,50,60,75,100,200,300].map(v=>`<span style="position:absolute;left:${hrPos(v)}%;transform:translateX(-50%)">${v}</span>`).join('')}</div><div style="position:relative;height:7px;margin:0 10px">${Array.from({length:15},(_,i)=>30+i*5).concat([150,200,250,300]).map(v=>`<span style="position:absolute;left:${hrPos(v)}%;bottom:0;width:${[30,40,50,60,75,100,150,200,250,300].includes(v)?3:1}px;height:${[30,40,50,60,75,100,150,200,250,300].includes(v)?7:4}px;background:var(--ac);transform:translateX(-50%)"></span>`).join('')}</div><input type="range" style="width:100%;margin:0;box-sizing:border-box" min="0" max="1000" value="${hrPos(HR)*10}" oninput="onHR(hrVal(+this.value/10));document.getElementById('hrVal').textContent=HR">`;$('#rb').innerHTML=`<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:16px"><button class="b" style="margin:0;background:var(--bg)" onclick="svg2png(stripSVG(true))">全体表示</button><button class="b pri" style="margin:0" onclick="reflectToAllLeads()">全誘導へ反映</button><button class="b" style="margin:0;background:var(--bg)" onclick="go(3)">12誘導に戻る</button></div><div id="am" class="hint"></div>`}
+const FE=(()=>{const e=[],R=(i,s)=>{const h=Math.sin(i*s)*43758.5453;return h-Math.floor(h)};let t=0;for(let i=0;i<200;i++){t+=130+R(i,78.233)*80;e.push([t,Math.floor(R(i,12.9898)*4)%4,.6+R(i,4.1)*.8])}return e})();
+function fibw(a,t){t=t%30000;let v=0;for(const [te,k,m] of FE){const d=t-te;if(d<-50||d>50)continue;v+=a*m*(k===0?Math.exp(-d*d/392):k===1?.6*Math.exp(-d*d/128):k===2?1.3*Math.exp(-d*d/800):.8*(Math.exp(-(d+8)*(d+8)/200)-.7*Math.exp(-(d-14)*(d-14)/340)))}return v-.16*a}
+const RHYTHM_LIST=['洞調律','二段脈','心房細動','心房粗動','接合部調律','促進性接合部調律','心室固有調律','促進性心室固有調律','心房停止','洞室調律','冠静脈洞調律','左房調律','移動性ペースメーカー','1度房室ブロック','Ⅱ度房室ブロック(ウェンケンバッハ型)','Ⅱ度房室ブロック(モビッツ型)','Ⅲ度房室ブロック','洞徐脈','2:1房室ブロック','高度房室ブロック','洞停止','1度洞房ブロック','2度洞房ブロック(ウェンケンバッハ型)','2度洞房ブロック(モビッツⅡ型)','3度洞房ブロック','徐脈頻脈症候群','洞頻脈','房室回帰性頻拍','房室結節リエントリー性頻拍','房室結節リエントリー性頻拍(uncommon)','洞房結節リエントリー性頻拍(SANRT)','心房頻拍','心房頻拍(Wenckebachブロック伴う)','2:1伝導の心房粗動','心室頻拍','心室細動','トルサードポアンツ','多形性心室頻拍','偽性心室頻拍(WPW+AF)','変行伝導・PVC混在心房細動'];
+const RHYTHM_DEF={'接合部調律':{k:'JR',hr:50},'促進性接合部調律':{k:'AJR',hr:75},'心室固有調律':{k:'VR',hr:35},'促進性心室固有調律':{k:'VR',hr:79},'心房停止':{k:'AS',hr:52},'洞室調律':{k:'SVR',hr:75},'冠静脈洞調律':{k:'CSR',hr:75},'左房調律':{k:'LAR',hr:75},'Ⅱ度房室ブロック(ウェンケンバッハ型)':{k:'AVB2_W',hr:75},'Ⅱ度房室ブロック(モビッツ型)':{k:'AVB2_M',hr:75},'Ⅲ度房室ブロック':{k:'AVB3_N',hr:44},'洞徐脈':{k:'S_BRADY',hr:48},'2:1房室ブロック':{k:'AVB21',hr:75},'高度房室ブロック':{k:'AVBADV',hr:75},'洞停止':{k:'SA_PAUSE',hr:75},'1度洞房ブロック':{k:'SAB1',hr:75},'2度洞房ブロック(ウェンケンバッハ型)':{k:'SAB2_W',hr:75},'2度洞房ブロック(モビッツⅡ型)':{k:'SAB2_M',hr:75},'洞頻脈':{k:'S_TACH',hr:120},'房室回帰性頻拍':{k:'AVRT',hr:180},'房室結節リエントリー性頻拍':{k:'AVNRT_COMMON',hr:140},'房室結節リエントリー性頻拍(uncommon)':{k:'AVNRT_UNCOMMON',hr:175},'洞房結節リエントリー性頻拍(SANRT)':{k:'SANRT',hr:135},'心房頻拍':{k:'AT',hr:140},'2:1伝導の心房粗動':{k:'AFL_2TO1',hr:150},'心室頻拍':{k:'VT',hr:180},'心室細動':{k:'VF',hr:260},'トルサードポアンツ':{k:'TDP_BEAT',hr:220},'多形性心室頻拍':{k:'PVT_BEAT',hr:200},'偽性心室頻拍(WPW+AF)':{k:'PSEUDO_VT',hr:220},'変行伝導・PVC混在心房細動':{k:'AF_ABERRANT',hr:130}};
+const KIND_NAME={normal:'洞調律',AF:'心房細動',AFL:'心房粗動',JR:'接合部調律',AJR:'促進性接合部',VR:'心室固有',AS:'心房停止',SVR:'洞室調律',CSR:'冠静脈洞',LAR:'左房',PVC:'PVC',CBL:'左脚ブロック',CBR:'右脚ブロック'};
+const FLG={'Ⅰ':.2,'Ⅱ':1,'Ⅲ':1,aVR:-.6,aVL:.2,aVF:1,V1:-.6,V2:-.3,V3:-.1,V4:.1,V5:.2,V6:.3};
+const FW={'Ⅰ':.3,'Ⅱ':.6,'Ⅲ':.6,aVR:.5,aVL:.3,aVF:.6,V1:1,V2:.8,V3:.4,V4:.2,V5:.2,V6:.2};
+const VRS={'Ⅰ':.4,'Ⅱ':-.9,'Ⅲ':-1.2,aVR:.5,aVL:.7,aVF:-1.1,V1:.1,V2:-.9,V3:-1,V4:-.9,V5:-.8,V6:-.7};
+const WPS=[[1,4],[.7,3.6],[.3,3],[-.5,2.6],[-.2,3],[.6,3.7]],WPR=[1,1.05,1.15,1.2,1.1,1];
+function flw(a,t){const p=(((t%200)+200)%200)/200;return a*(p<.7?.5-p/.7:-.5+(p-.7)/.3)}
+function bgw(b,t){return b.fib?fibw(b.fib,t):b.fl?flw(b.fl,t):0}
+function fibAmp(L){const p=NORM[L].P;return (p<0?-1:1)*(Math.abs(p)/10*.4+.04)*FW[L]}
+function mk(k,L,ph){
+ if(IRR_KINDS.includes(k)){const b=leadBeat(L),keep=beat;beat=b;try{return applyIrregularTachyKind(b,k,L,ph)}finally{beat=keep}}
+ if(TACHY_KINDS.includes(k)){const b=leadBeat(L),keep=beat;beat=b;try{return applyTachyKind(b,k,L,ph)}finally{beat=keep}}
+ if(k==='P_ONLY'||k.startsWith('AVB'))return avbBeat(k,L,ph);
+ if(k==='PVC')return scaleBeat(preset('PVC'),domAmp(L)/11);
+ if(k==='VR')return scaleBeat(preset('PVC'),VRS[L]);
+ if(k==='CBL')return condBeat('LBBB',L);
+ if(k==='CBR')return condBeat('RBBB',L);
+ if(k==='AFVR'){const b=mk('VR',L);b.fib=fibAmp(L);return b}
+ const b=leadBeat(L),c=b.comps,p=NORM[L].P,sg=p<0?-1:1;
+ if(k==='AF'||k==='TBS_AF'){c.P.on=0;b.fib=fibAmp(L)}
+  if(k==='TBS_PAUSE')c.P.on=0;
+ if(k==='AFL'){c.P.on=0;b.fl=FLG[L]*.2}
+ if(k==='JR'||k==='AJR'||k==='AS'||k==='SVR'||k==='SAB3')c.P.on=0;
+ if(k==='JR'){const keep=beat;beat=b;const j=jpt();beat=keep;b.subs.push(sub('逆行性P',j+55,-sg*Math.max(.05,Math.abs(p)/10*.7),14))}
+ if(k==='SVR'){const keep=beat;beat=b;setQRS(3);beat=keep;const t=NORM[L].T;c.T.w=28;c.T.a=(t<0?-1:1)*Math.max(.5,Math.abs(t)/10*2.5)}
+ if(k==='CSR'){if(['Ⅱ','Ⅲ','aVF'].includes(L))c.P.a=-Math.max(.08,Math.abs(c.P.a)*.8);if(L==='aVR')c.P.a=.08}
+ if(k==='LAR'){if(L==='V6')c.P.a=-.1;if(L==='Ⅰ')c.P.a=-.08}
+ if(k.startsWith('WP')){const w=WPS[+k.slice(2)];c.P.a*=w[0];const keep=beat;beat=b;setPQ(w[1]);beat=keep}
+ return b}
+KIND_NAME.AFVR='心房細動+心室固有';
+Object.assign(KIND_NAME,{AVB2_W:'Ⅱ度AVB(ウェンケンバッハ)',AVB2_M:'Ⅱ度AVB(モビッツⅡ型)',AVB3_N:'Ⅲ度AVB(狭QRS)',AVB3_W:'Ⅲ度AVB(広QRS)',AVB3_P:'心房P波(解離)',P_ONLY:'脱落P波',S_BRADY:'洞徐脈',AVB21:'2:1房室ブロック',AVBADV:'高度房室ブロック',SA_PAUSE:'洞停止(4s)',SAB1:'1度洞房ブロック',SAB2_W:'2度SAB(Wenckebach)',SAB2_M:'2度SAB(MobitzⅡ)',SAB3:'3度洞房ブロック',TBS_AF:'徐脈頻脈(AF)',TBS_PAUSE:'徐脈頻脈(停止)',TBS_ESC:'徐脈頻脈(徐脈)',S_TACH:'洞頻脈',AVRT:'AVRT(PSVT)',AVNRT_COMMON:'AVNRT(common)',AVNRT_UNCOMMON:'AVNRT(uncommon)',SANRT:'SANRT(PSVT)',AT:'心房頻拍(AT)',AT_P_BLK:'心房頻拍(非伝導P波)',AFL_2TO1:'心房粗動(2:1伝導)',VT:'心室頻拍(VT)',VF:'心室細動(VF)',TDP_PRE:'TdP前駆(QT延長)',TDP_PVC:'TdP誘発PVC',TDP_BEAT:'TdP(ねじれVT)',PVT_BEAT:'多形性VT',PSEUDO_VT:'偽性心室頻拍',AF_NARROW:'AF(狭QRS)',AF_ABERRANT:'AF(変行伝導)'});
+const GQ=['右脚ブロック','左脚ブロック','左脚前枝ブロック','左脚後枝ブロック','交代性脚ブロック','WPW A型','WPW B型','WPW C型'],GH=['左室肥大','左室容量負荷','肥大型心筋症','低電位差'],Q_OK=[['右脚ブロック','左脚前枝ブロック'],['右脚ブロック','左脚後枝ブロック']],QKEY={'右脚ブロック':'RBBB','左脚ブロック':'LBBB','左脚前枝ブロック':'LAH','左脚後枝ブロック':'LPH','WPW A型':'WPW_A','WPW B型':'WPW_B','WPW C型':'WPW_C'},RHYTHM_PAIRS={'心房細動':['接合部調律','促進性接合部調律','心室固有調律','促進性心室固有調律','二段脈'],'心房粗動':['二段脈'],'冠静脈洞調律':['二段脈'],'左房調律':['二段脈']};
+let menuSel=[],menuMsg='',avb3Wide=false,avb3P=75,avb3Q=44;
+function okPair(a,b){return (RHYTHM_PAIRS[a]||[]).includes(b)||(RHYTHM_PAIRS[b]||[]).includes(a)}
+let megaOpen=null,edited=false,snapshot=null,transLead=null,axisSel=null,pacingSel=[],stSel=[],elevSel={},depSel={},tSel={};
+const MEGA=[
+ ['調律異常',[['基本',['洞調律','二段脈','移動性ペースメーカー']],['心房・接合部',['心房細動','心房粗動','左房調律','冠静脈洞調律','心房停止']],['接合部・心室',['接合部調律','促進性接合部調律','心室固有調律','促進性心室固有調律','洞室調律']]]],
+ ['徐脈性不整脈',[['SSS',['洞徐脈','洞停止','1度洞房ブロック','2度洞房ブロック(ウェンケンバッハ型)','2度洞房ブロック(モビッツⅡ型)','3度洞房ブロック','徐脈頻脈症候群']],['AVB',['1度房室ブロック','Ⅱ度房室ブロック(ウェンケンバッハ型)','Ⅱ度房室ブロック(モビッツ型)','2:1房室ブロック','高度房室ブロック','Ⅲ度房室ブロック']]]],
+ ['頻脈性不整脈',[['上室性',['洞頻脈','洞房結節リエントリー性頻拍(SANRT)','房室回帰性頻拍','房室結節リエントリー性頻拍','房室結節リエントリー性頻拍(uncommon)','心房頻拍','心房頻拍(Wenckebachブロック伴う)','心房細動','心房粗動','2:1伝導の心房粗動','変行伝導・PVC混在心房細動','偽性心室頻拍(WPW+AF)']],['心室性',['心室頻拍','多形性心室頻拍','心室細動','トルサードポアンツ']]]],
+ ['伝導障害',[['脚ブロック',['右脚ブロック','左脚ブロック','左脚前枝ブロック','左脚後枝ブロック','交代性脚ブロック']],['WPW',['WPW A型','WPW B型','WPW C型']]]],
+ ['肥大・電位',[['肥大・電位',['左室肥大','左室容量負荷','肥大型心筋症','低電位差']]]],
+ ['ST-T変化',[['ST-T変化',['ST上昇','上凸型','凹型','水平型','斜め上昇型','ST低下','J型','SU型','H型','DS型','de Winter pattern']],['T波異常',['冠性T波','巨大陰性T波','QT延長を伴う']]]],['小児',[]],['その他',[['移行帯',['V1','V2','V3','V4','V5','V6']],['軸偏位',['右軸偏位','左軸偏位','北西軸','不定軸','0°','-30°','+60°','+90°','+120°']],['ペーシング波',['Aペーシング','Vペーシング','CRT']]]]
+];
+function menuHTML(){const avail=n=>GQ.includes(n)||GH.includes(n)||RHYTHM_LIST.includes(n);
+ const item=n=>{const dis=menuSel.some(x=>['右脚ブロック','左脚ブロック'].includes(x));
+ if(/^V[1-6]$/.test(n))return `<label style="display:block;padding:9px 8px;font-size:13px;border-bottom:1px solid var(--ln);opacity:${dis?.45:1}"><input type="checkbox" ${transLead===n?'checked':''} ${dis?'disabled':''} onchange="setTrans('${n}',this.checked)"> ${n}${dis?'（脚ブロック時は選択不可）':''}</label>`;
+ if(['Aペーシング','Vペーシング','CRT'].includes(n))return `<label style="display:block;padding:9px 8px;font-size:13px;border-bottom:1px solid var(--ln)"><input type="checkbox" ${pacingSel.includes(n)?'checked':''} onchange="toggleOther('pacing','${n}',this.checked)"> ${n}</label>`;
+ if(['J型','SU型','H型','DS型','de Winter pattern'].includes(n)){if(!stSel.includes('ST低下'))return '';const on=n in depSel,pool=n==='de Winter pattern'?LEADS.slice(6):LEADS;
+  return `<div style="margin-left:18px"><label style="display:block;padding:9px 8px;font-size:13px;border-bottom:1px solid var(--ln)"><input type="checkbox" ${on?'checked':''} onchange="toggleDep('${n}',this.checked)"> ${n}</label>${on?`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:6px 8px;border-bottom:1px solid var(--ln)">${pool.map(L=>`<label style="font-size:12px"><input type="checkbox" ${depSel[n].includes(L)?'checked':''} onchange="toggleDepLead('${n}','${L}',this.checked)"> ${L}</label>`).join('')}</div>`:''}</div>`}
+ if(['冠性T波','巨大陰性T波','QT延長を伴う'].includes(n)){const on=n in tSel;
+  return `<div><label style="display:block;padding:9px 8px;font-size:13px;border-bottom:1px solid var(--ln)"><input type="checkbox" ${on?'checked':''} onchange="toggleT('${n}',this.checked)"> ${n}</label>${on?`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:6px 8px;border-bottom:1px solid var(--ln)">${LEADS.map(L=>`<label style="font-size:12px"><input type="checkbox" ${tSel[n].includes(L)?'checked':''} onchange="toggleTLead('${n}','${L}',this.checked)"> ${L}</label>`).join('')}</div>`:''}</div>`}
+ if(n==='ST上昇')return `<label style="display:block;padding:9px 8px;font-size:13px;border-bottom:1px solid var(--ln)"><input type="checkbox" ${stSel.includes(n)?'checked':''} onchange="toggleOther('st','${n}',this.checked)"> ${n}</label>`;
+ if(['上凸型','凹型','水平型','斜め上昇型'].includes(n)){if(!stSel.includes('ST上昇'))return '';const on=n in elevSel;
+  return `<div style="margin-left:18px"><label style="display:block;padding:9px 8px;font-size:13px;border-bottom:1px solid var(--ln)"><input type="checkbox" ${on?'checked':''} onchange="toggleElev('${n}',this.checked)"> ${n}</label>${on?`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:6px 8px;border-bottom:1px solid var(--ln)">${LEADS.map(L=>`<label style="font-size:12px"><input type="checkbox" ${elevSel[n].includes(L)?'checked':''} onchange="toggleElevLead('${n}','${L}',this.checked)"> ${L}</label>`).join('')}</div>`:''}</div>`}
+ if(n==='ST低下')return `<label style="display:block;padding:9px 8px;font-size:13px;border-bottom:1px solid var(--ln)"><input type="checkbox" ${stSel.includes(n)?'checked':''} onchange="toggleOther('st','${n}',this.checked)"> ${n}</label>`;
+ if(['右軸偏位','左軸偏位','北西軸','不定軸','0°','-30°','+60°','+90°','+120°'].includes(n))return `<label style="display:block;padding:9px 8px;font-size:13px;border-bottom:1px solid var(--ln)"><input type="checkbox" ${axisSel===n?'checked':''} onchange="setAxis('${n}',this.checked)"> ${n}</label>`;
+ return avail(n)?`<label style="display:block;padding:9px 8px;font-size:13px;border-bottom:1px solid var(--ln);cursor:pointer"><input type="checkbox" ${menuSel.includes(n)?'checked':''} onchange="toggleMenu('${n}')"> ${n}</label>`:`<label style="display:block;padding:9px 8px;font-size:13px;border-bottom:1px solid var(--ln);color:var(--mut);opacity:.6"><input type="checkbox" disabled> ${n}（準備中）</label>`};
+ const bar=MEGA.map(([name,cols],i)=>`<button ${cols.length?'':'disabled'} onclick="megaOpen=megaOpen===${i}?null:${i};render3()" style="flex:none;background:${megaOpen===i?'var(--ac)':'transparent'};color:${megaOpen===i?'#fff':cols.length?'var(--ink)':'var(--mut)'};border:0;border-right:1px solid var(--ln);padding:14px 16px;font-size:17px;font-weight:700;cursor:pointer;white-space:nowrap">${name} ▾</button>`).join('');
+ const panel=megaOpen===null?'':`<div style="background:var(--pn);border:1px solid var(--ln);border-top:0;color:var(--ink);padding:18px 20px"><div style="font-size:17px;font-weight:700;border-bottom:2px solid var(--ac);padding-bottom:8px;margin-bottom:14px">${MEGA[megaOpen][0]}</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:24px">${MEGA[megaOpen][1].map(([child,items])=>`<div><div style="font-size:15px;font-weight:700;color:var(--ac);margin-bottom:4px">${child}</div>${items.map(item).join('')}</div>`).join('')}</div><div style="text-align:center;margin-top:10px"><button onclick="megaOpen=null;render3()" aria-label="メニューを畳む" style="background:transparent;border:0;color:var(--ac);font-size:20px;cursor:pointer;padding:6px 18px">▲</button></div></div>`;
+ return `<div style="width:100%;margin:4px 0"><div style="display:flex;overflow-x:auto;background:var(--pn);border:1px solid var(--ln)">${bar}</div>${panel}${avb3HTML()}<div class="hint" style="color:var(--ac2);margin:4px 0 0">${menuMsg}</div>${snapshot?'<button class="b" style="margin-top:6px" onclick="restoreSnap()">編集した状態に戻す</button>':''}</div>`}
+function guardMenu(){if(!edited)return true;if(!confirm('編集した内容が消えます。メニューを変更しますか？')){render3();return false}
+ snapshot=JSON.stringify({strips,menuSel,transLead,axisSel,pacingSel,stSel,elevSel,depSel,tSel,HR,curLead});edited=false;return true}
+function restoreSnap(){if(!snapshot)return;const o=JSON.parse(snapshot);strips=o.strips;menuSel=o.menuSel;transLead=o.transLead;axisSel=o.axisSel;pacingSel=o.pacingSel;stSel=o.stSel;elevSel=o.elevSel||{};depSel=o.depSel;tSel=o.tSel;HR=o.HR;curLead=o.curLead;seq=strips[curLead]||seq;snapshot=null;edited=true;render3()}
+function setAxis(n,on){if(!guardMenu())return;axisSel=on?n:null;buildFromMenu()}
+function toggleMenu(n){if(!guardMenu())return;let q=menuSel.filter(x=>GQ.includes(x)),h=menuSel.filter(x=>GH.includes(x)),r=menuSel.filter(x=>!GQ.includes(x)&&!GH.includes(x));menuMsg='';
+ if(n==='1度房室ブロック'&&!r.includes(n)&&q.some(x=>x.startsWith('WPW'))){q=q.filter(x=>!x.startsWith('WPW'));menuMsg='WPW症候群と1度房室ブロックは同時に選べないため、切り替えました。'}
+ if((n==='交代性脚ブロック'&&r.some(x=>['心房細動','心房粗動'].includes(x)))||(['心房細動','心房粗動'].includes(n)&&q.includes('交代性脚ブロック'))){menuMsg='交代性脚ブロックと心房細動・心房粗動の組み合わせは未対応のため、選択できません。';render3();return}
+ if(GQ.includes(n)){
+  if(q.includes(n))q=q.filter(x=>x!==n);
+  else{if(h.length){h=[];menuMsg='肥大・電位のメニューとは同時に選べないため、切り替えました。'}
+   if(n.startsWith('WPW')&&r.includes('1度房室ブロック')){r=r.filter(x=>x!=='1度房室ブロック');menuMsg='WPW症候群と1度房室ブロックは同時に選べないため、切り替えました。'}
+   q=(q.length===1&&Q_OK.some(p=>p.includes(q[0])&&p.includes(n)))?[q[0],n]:[n]}
+ }else if(GH.includes(n)){
+  if(h[0]===n)h=[];else{if(q.length){q=[];menuMsg='QRS形のメニューとは同時に選べないため、切り替えました。'}h=[n]}
+ }else if(r.includes(n))r=r.filter(x=>x!==n);
+ else if(r.length===0)r=[n];
+ else if(r.length===1&&okPair(r[0],n))r=[r[0],n];
+ else{if(r.length===1)menuMsg='「'+r[0]+'」と「'+n+'」の組み合わせは未対応のため、「'+n+'」に切り替えました。';r=[n]}
+ menuSel=q.concat(h,r);if(menuSel.some(x=>['右脚ブロック','左脚ブロック'].includes(x)))transLead=null;buildFromMenu()}
+/* Ⅱ度・Ⅲ度房室ブロック（Gemini枝）：パターンは[kind,rr,ph]。拍はmk→avbBeat(kind,L,ph)で誘導ごとに生成。
+   PP間隔を一定に保つため、P波は各拍内の固定位置、QRSを(PQ延長分だけ)遅らせて表現する */
+const NOQRS=['P_ONLY','AVB3_P'];
+function pqOf(b){const keep=beat;beat=b;const v=qon()-(b.comps.P.t-2*b.comps.P.w);beat=keep;return v}
+function noQRS(b){['Q','R','S','T','U'].forEach(k=>b.comps[k].on=0);b.st.on=0;b.spike.on=0;return b}
+function avbBeat(k,L,ph){
+ if(['AVB2_W','AVB2_M','AVB21','AVBADV'].includes(k)){const b=leadBeat(L);delayQRS(b,ph-pqOf(b));return b}
+ if(k==='P_ONLY')return noQRS(leadBeat(L));
+ const pc=clone(leadBeat(L).comps.P),b=k==='AVB3_W'?mk('VR',L):leadBeat(L);let ps=(ph&&ph.p)||[];
+ if(k==='AVB3_P')noQRS(b);else{b.pEnv=1;const[a,z]=qspan(b);ps=ps.filter(x=>x-2*pc.w<a||x+2*pc.w>z)}/* QRSに完全に隠れるP波は描かない */
+ b.comps.P=Object.assign(pc,{on:ps.length?1:0,t:ps.length?ps[0]:pc.t});
+ ps.slice(1).forEach(t=>b.subs.push(Object.assign(sub('P',t,pc.a,pc.w),{pw:1})));return b}
+function qspan(b){const c=b.comps,v=['Q','R','S'].filter(k=>c[k].on);return[Math.min(...v.map(k=>c[k].t-2*c[k].w)),Math.max(...v.map(k=>c[k].t+2*c[k].w))]}
+/* 完全房室ブロック：P波レート(avb3P)とQRS波レート(avb3Q)を独立に設定。常にP>QRS。
+   QRS約10秒分を1周期とし、P波は周期内に等間隔で配置（周期末尾でPPが連続）。QRS拍の窓内に入るP波はその拍に載せ、それ以外はP波のみの拍に載せる */
+function avb3Pattern(wide){const RR=Math.round(60000/avb3Q/10)*10,N=Math.max(6,Math.ceil(10000/RR)),tot=N*RR;HR=avb3Q;
+ const nP=Math.max(N+1,Math.round(tot*avb3P/60000)),pp=tot/nP,bs=[],free=[];
+ for(let j=0;j<N;j++)bs.push({s:j*RR,q:1,p:[]});
+ for(let m=0;m<nP;m++){const p=Math.round(150+m*pp),o=bs.find(x=>x.q&&p>=x.s+50&&p<=x.s+750);o?o.p.push(p):free.push(p)}
+ let cur=null;free.forEach(p=>{if(cur&&p<=cur.s+750){cur.p.push(p);return}
+  const nx=Math.ceil((p-50)/RR)*RR;cur={s:Math.round(Math.min(p-60,nx-200)/10)*10,q:0,p:[p]};bs.push(cur)});
+ bs.sort((a,b)=>a.s-b.s);
+ return bs.map((x,i)=>[x.q?(wide?'AVB3_W':'AVB3_N'):'AVB3_P',(i+1<bs.length?bs[i+1].s:tot)-x.s,{p:x.p.map(v=>v-x.s)}])}
+function avb3HTML(){if(!menuSel.includes('Ⅲ度房室ブロック'))return'';
+ const R=(l,min,max,v,k)=>`<label class="avb-sub-opt" style="display:grid;grid-template-columns:110px 180px 52px;width:100%;box-sizing:border-box"><span>${l}</span><input type="range" style="width:180px" min="${min}" max="${max}" value="${v}" oninput="this.nextElementSibling.textContent=this.value+' /分'" onchange="setAvb3Rate('${k}',+this.value)"><span>${v} /分</span></label>`;
+ return `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px">${R('P波のレート',40,150,avb3P,'p')}${R('QRS波のレート',20,80,avb3Q,'q')}<label class="avb-sub-opt"><input type="checkbox" ${avb3Wide?'checked':''} onchange="setAvb3Wide(this.checked)">補充調律：QRS幅が広い（心室起源）</label></div>`}
+function setAvb3Rate(k,v){menuMsg='';if(k==='p'){if(v<=avb3Q){v=avb3Q+1;menuMsg='P波のレートはQRS波のレートより大きくなるよう調整しました。'}avb3P=v}else{if(v>=avb3P){v=avb3P-1;menuMsg='QRS波のレートはP波のレートより小さくなるよう調整しました。'}avb3Q=v}buildFromMenu()}
+const AVB_PAT={
+ 'Ⅱ度房室ブロック(ウェンケンバッハ型)':R=>{const a=[];for(let c=0;c<2;c++){[160,220,256].forEach(q=>a.push(['AVB2_W',R,q]));a.push(['P_ONLY',R])}return a},
+ 'Ⅱ度房室ブロック(モビッツ型)':R=>{const a=[];for(let i=0;i<8;i++)a.push(i%4===3?['P_ONLY',R]:['AVB2_M',R,180]);return a},
+ 'Ⅲ度房室ブロック':()=>avb3Pattern(avb3Wide)};
+/* 洞徐脈・2:1/高度房室ブロック・洞不全症候群（Gemini枝）：[kind,rr,ph]形式。洞徐脈はRHYTHM_DEFのhrで生成 */
+Object.assign(AVB_PAT,{
+ '2:1房室ブロック':R=>{const a=[];for(let i=0;i<4;i++)a.push(['AVB21',R,160],['P_ONLY',R]);return a},
+ '高度房室ブロック':R=>{const a=[];for(let i=0;i<3;i++)a.push(['AVBADV',R,160],['P_ONLY',R],['P_ONLY',R]);return a},
+ '洞停止':R=>{const a=[];for(let i=0;i<3;i++)a.push(['normal',R]);a.push(['SA_PAUSE',4000]);for(let i=0;i<4;i++)a.push(['normal',R]);return a},
+ '1度洞房ブロック':R=>{const a=[];for(let i=0;i<8;i++)a.push(['SAB1',R]);return a},
+ '2度洞房ブロック(ウェンケンバッハ型)':R=>{const a=[];for(let i=0;i<3;i++)a.push(['SAB2_W',R],['SAB2_W',R*.9],['SAB2_W',R*1.75]);return a},
+ '2度洞房ブロック(モビッツⅡ型)':R=>{const a=[];for(let i=0;i<8;i++)a.push(i%4===3?['SAB2_M',R*2]:['normal',R]);return a},
+ '3度洞房ブロック':()=>{HR=45;const a=[];for(let i=0;i<6;i++)a.push(['SAB3',1330]);return a},
+ '徐脈頻脈症候群':()=>{const a=[400,360,460,380,500,370,440,390,480].map(r=>['TBS_AF',r]);a.push(['TBS_PAUSE',2800]);for(let i=0;i<4;i++)a.push(['TBS_ESC',1300]);HR=Math.round(60000*a.length/a.reduce((s,x)=>s+x[1],0));return a}});
+/* 頻脈性不整脈（Gemini枝）：[kind,rr,ph]形式。ph=PQ(ms)。applyTachyKindはbeatをbとして実行（jpt/qonがグローバルbeatを参照するため） */
+const TACHY_KINDS=['S_TACH','AVRT','AVNRT_COMMON','AVNRT_UNCOMMON','SANRT','AT','AT_P_BLK','AFL_2TO1','VT'];
+function buildTachyPattern(name, baseRrMs) {
+  if (name === '心房頻拍(Wenckebachブロック伴う)') {
+    const pRr = 360;
+    const pqSeq = [160, 220, 260];
+    const out = [];
+    for (let c = 0; c < 2; c++) {
+      pqSeq.forEach(pq => out.push(['AT', pRr, pq]));
+      out.push(['AT_P_BLK', pRr, null]);
+    }
+    return out;
+  }
+  if (name === '2:1伝導の心房粗動') {
+    const fCycle = 200;
+    const rr = Math.max(360, Math.round((baseRrMs || 400) / 10) * 10);
+    return Array.from({ length: 10 }, () => ['AFL_2TO1', rr || (fCycle * 2), null]);
+  }
+  if (name === '心室頻拍') {
+    const rr = Math.max(300, Math.min(400, Math.round((baseRrMs || 333) / 10) * 10));
+    return Array.from({ length: 12 }, () => ['VT', rr, null]);
+  }
+  return null;
+}
+
+/**
+ * 既存 mk(k, L, ph) 内に追加する頻脈拍ビルダー
+ */
+function applyTachyKind(b, k, L, ph) {
+  const c = b.comps;
+  const isInf = ['Ⅱ', 'Ⅲ', 'aVF'].includes(L);
+  const j = jpt();
+
+  if (k === 'S_TACH') {
+    if (['Ⅰ', 'Ⅱ', 'Ⅲ', 'aVF'].includes(L)) {
+      c.P.on = 1;
+      c.P.a = Math.max(0.08, Math.abs(c.P.a || 0.12));
+    }
+    return b;
+  }
+
+  if (k === 'AVRT') {
+    c.P.on = 0;
+    const amp = isInf ? -0.14 : (L === 'aVR' ? 0.12 : (L === 'V1' ? -0.11 : -0.06));
+    b.subs.push(sub("P'", j + 45, amp, 16));
+    return b;
+  }
+
+  if (k === 'AVNRT_COMMON') {
+    c.P.on = 0;
+    if (L === 'V1') {
+      b.subs.push(sub("R'", j + 26, 0.20, 12));
+    } else if (isInf) {
+      b.subs.push(sub("S'", j + 26, -0.18, 12));
+    }
+    return b;
+  }
+
+  if (k === 'AVNRT_UNCOMMON') {
+    c.P.on = 0;
+    const tEnd = (c.T && c.T.on) ? c.T.t + 75 : 540;
+    b.subs.push(sub("P'", Math.min(740, tEnd), isInf ? -0.12 : 0.08, 16));
+    return b;
+  }
+
+  if (k === 'SANRT') {
+    const jitter = (typeof ph === 'number') ? ph : 16;
+    if (c.P && c.P.on) {
+      c.P.t = Math.max(60, Math.min(200, c.P.t + jitter));
+    }
+    return b;
+  }
+
+  if (k === 'AT') {
+    if (c.P) {
+      c.P.on = 1;
+      c.P.a = isInf ? -0.10 : (L === 'aVR' ? 0.10 : 0.08);
+      if (typeof ph === 'number') delayQRS(b, ph - pqOf(b)); // P波は固定位置のままQRSを遅らせ、PP間隔を一定に保つ
+    }
+    return b;
+  }
+
+  if (k === 'AT_P_BLK') {
+    ['Q', 'R', 'S', 'T', 'U'].forEach(key => {
+      if (c[key]) c[key].on = 0;
+    });
+    if (b.st) b.st.on = 0;
+    if (b.spike) b.spike.on = 0;
+    if (c.P) {
+      c.P.on = 1;
+      c.P.a = isInf ? -0.10 : (L === 'aVR' ? 0.10 : 0.08);
+    }
+    return b;
+  }
+
+  if (k === 'AFL_2TO1') {
+    c.P.on = 0;
+    const flGain = FLG[L];
+    b.fl = flGain * 0.24;
+    return b;
+  }
+
+  if (k === 'VT') {
+    // 広QRS（>= 140ms / 3.5マス以上）規則的頻拍、P波は解離（非表示）
+    c.P.on = 0;
+    c.Q.on = 0;
+    c.S.on = 0;
+    c.U.on = 0;
+    if (b.st) b.st.on = 0;
+
+    const vtSign = (L === 'aVR' || L === 'V1' || L === 'V2' || L === 'V3') ? 1 : -1;
+    const vtAmp  = (L === 'Ⅱ' || L === 'Ⅲ' || L === 'aVF') ? 1.8 : 1.2;
+    c.R.on = 1;
+    c.R.t = 260;
+    c.R.a = vtSign * vtAmp;
+    c.R.w = 42; // 2*w ≒ 84ms、両すそ含め広QRS感を強調
+
+    if (c.T && c.T.on) {
+      c.T.t = 440;
+      c.T.a = -vtSign * 0.45;
+      c.T.w = 48;
+    }
+    return b;
+  }
+
+  return b;
+}
+
+Object.assign(AVB_PAT,{
+ '心房頻拍(Wenckebachブロック伴う)':()=>{HR=125;return buildTachyPattern('心房頻拍(Wenckebachブロック伴う)')},
+ '2:1伝導の心房粗動':R=>buildTachyPattern('2:1伝導の心房粗動',R),
+ '心室頻拍':R=>buildTachyPattern('心室頻拍',R)});
+/* 頻脈性不整脈・不規則/多形性（Gemini枝）：[kind,rr,ph]形式。ph内の値(amp,env,sign等)で拍ごとの波形を決める。applyIrregularTachyKindはbeatをbとして実行 */
+/* 心室細動の誘導差：各拍の起電力を3成分(x,y,z)の和とし、誘導ごとの向きベクトルとの内積で振幅を決める（肢誘導はⅠ・Ⅱ・Ⅲ・aVR・aVL・aVFの関係が成り立つ） */
+const VFW={'Ⅰ':[1,0,0],'Ⅱ':[.5,.87,0],'Ⅲ':[-.5,.87,0],'aVR':[-.75,-.43,0],'aVL':[.75,-.43,0],'aVF':[0,.87,0],'V1':[-.35,.1,.7],'V2':[-.1,.1,.8],'V3':[.2,.25,.75],'V4':[.5,.25,.55],'V5':[.75,.25,.3],'V6':[.9,.2,.1]};
+const IRR_KINDS=['VF','TDP_PRE','TDP_PVC','TDP_BEAT','PVT_BEAT','PSEUDO_VT','AF_NARROW','AF_ABERRANT'];
+/**
+ * 決定論的疑似乱数（再現性のため）
+ */
+function seededRand(seed) {
+  const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+/**
+ * パターン配列生成
+ * 戻り値: Array<[kindKey, rrMs, ph]>
+ */
+function buildIrregularTachyPattern(name) {
+  if (name === '心室細動') {
+    const out = [];
+    for (let i = 0; i < 24; i++) {
+      const r1 = seededRand(i * 3 + 1);
+      const r2 = seededRand(i * 3 + 2);
+      const rr = Math.round((200 + r1 * 140) / 10) * 10;
+      out.push(['VF', rr, { idx: i, amp: 0.45 + r2 * 0.95, phase: r1 * Math.PI * 2 }]);
+    }
+    return out;
+  }
+
+  if (name === 'トルサードポアンツ') {
+    // 基本調律(QT延長) 2拍 → 誘発PVC → ねじれ多形性VT (約220/分、24拍)
+    const out = [
+      ['TDP_PRE', 960, { qtMs: 560 }],
+      ['TDP_PRE', 450, { qtMs: 560 }], // R on T：450+250=700ms ≒ 前拍T波頂点(696ms)
+      ['TDP_PVC', 420, { dir: 1 }]
+    ];
+    const cycleLen = 10; // ねじれの1周期（拍数）
+    for (let k = 0; k < 24; k++) {
+      const env = Math.cos((2 * Math.PI * k) / cycleLen);
+      const rr = Math.round((250 + (k % 3) * 25) / 10) * 10;
+      out.push(['TDP_BEAT', rr, { k, env, sign: env >= 0 ? 1 : -1 }]);
+    }
+    return out;
+  }
+
+  if (name === '多形性心室頻拍') {
+    const out = [];
+    for (let k = 0; k < 18; k++) {
+      const r = seededRand(k * 7 + 5);
+      const sign = (k % 3 === 0) ? -1 : 1;
+      const rr = Math.round((270 + r * 70) / 10) * 10;
+      out.push(['PVT_BEAT', rr, { k, sign, amp: 0.9 + r * 0.9, w: 34 + r * 18 }]);
+    }
+    return out;
+  }
+
+  if (name === '偽性心室頻拍(WPW+AF)') {
+    const out = [];
+    for (let i = 0; i < 18; i++) {
+      const r = seededRand(i * 11 + 3);
+      const rr = Math.max(220, Math.round((240 + r * 260) / 10) * 10);
+      out.push(['PSEUDO_VT', rr, { i, amp: 0.8 + r * 0.9, w: 32 + r * 16 }]);
+    }
+    return out;
+  }
+
+  if (name === '変行伝導・PVC混在心房細動') {
+    const types = ['AF_NARROW', 'AF_ABERRANT', 'AF_NARROW', 'AF_ABERRANT', 'AF_NARROW', 'PVC', 'AF_NARROW', 'AF_ABERRANT', 'AF_NARROW', 'AF_NARROW'];
+    return types.map((k, i) => {
+      const r = seededRand(i * 13 + 9);
+      const rr = Math.max(360, Math.round((420 + r * 380) / 10) * 10);
+      return [k, rr, { i }];
+    });
+  }
+
+  return null;
+}
+
+/**
+ * 既存 mk(k, L, ph) 内に追加するビルダー
+ */
+function applyIrregularTachyKind(b, k, L, ph) {
+  const c = b.comps;
+  const isInf = ['Ⅱ', 'Ⅲ', 'aVF'].includes(L);
+
+  if (k === 'VF') {
+    ['P', 'Q', 'R', 'S', 'T', 'U'].forEach(key => { if (c[key]) c[key].on = 0; });
+    if (b.st) b.st.on = 0;
+    if (b.spike) b.spike.on = 0;
+    const p = ph || { idx: 0, amp: 0.8, phase: 0 };
+    const w = VFW[L] || [0.5, 0.5, 0.5], r = m => seededRand(p.idx * 7 + m) * 2 - 1;
+    const dot = m => w[0] * r(m) + w[1] * r(m + 1) + w[2] * r(m + 2);
+    const baseAmp = p.amp * (0.85 + 0.25 * Math.sin(p.idx * 0.9));
+    b.subs.push(sub('VF1', 70,  baseAmp * 0.95 * dot(1), 48));
+    b.subs.push(sub('VF2', 165, baseAmp * 0.90 * dot(4), 52));
+    b.subs.push(sub('VF3', 255, baseAmp * 0.80 * dot(7), 46));
+    return b;
+  }
+
+  if (k === 'TDP_PRE') {
+    const qtMs = (ph && ph.qtMs) || 560;
+    if (c.T && c.T.on) {
+      const qStart = qon();
+      c.T.t = Math.min(720, qStart + qtMs - 2 * c.T.w);
+      c.T.a = (L === 'aVR' ? -0.22 : 0.22);
+    }
+    return b;
+  }
+
+  if (k === 'TDP_PVC') {
+    c.P.on = 0;
+    c.Q.on = 0;
+    c.S.on = 0;
+    const dir = (ph && ph.dir) || 1;
+    c.R.on = 1;
+    c.R.t = 250;
+    c.R.a = dir * 1.3;
+    c.R.w = 42;
+    if (c.T) { c.T.on = 1; c.T.t = 420; c.T.a = -dir * 0.5; c.T.w = 45; }
+    return b;
+  }
+
+  if (k === 'TDP_BEAT') {
+    c.P.on = 0;
+    c.Q.on = 0;
+    c.S.on = 0;
+    if (b.st) b.st.on = 0;
+    const p = ph || { k: 0, env: 1, sign: 1 };
+    const leadFlip = (L === 'aVR' || L === 'V1') ? -1 : 1;
+    const envAbs = Math.max(0.22, Math.abs(p.env));
+    const mag = envAbs * 1.75 * leadFlip;
+    c.R.on = 1;
+    c.R.t = 175;
+    c.R.a = p.sign * mag;
+    c.R.w = 40;
+    b.subs.push(sub('TdP_s', 255, -p.sign * envAbs * 0.75 * leadFlip, 36));
+    if (c.T) { c.T.on = 0; }
+    return b;
+  }
+
+  if (k === 'PVT_BEAT') {
+    c.P.on = 0;
+    c.Q.on = 0;
+    c.S.on = 0;
+    if (b.st) b.st.on = 0;
+    const p = ph || { k: 0, sign: 1, amp: 1.3, w: 40 };
+    c.R.on = 1;
+    c.R.t = 210;
+    c.R.a = p.sign * p.amp * (L === 'aVR' ? -1 : 1);
+    c.R.w = p.w;
+    if (c.T) c.T.on = 0;
+    return b;
+  }
+
+  if (k === 'PSEUDO_VT') {
+    c.P.on = 0;
+    const p = ph || { i: 0, amp: 1.2, w: 38 };
+    const sign = (L === 'aVR' || L === 'V1') ? -1 : 1;
+    c.Q.on = 1;
+    c.Q.t = 185;
+    c.Q.a = sign * 0.32;
+    c.Q.w = 24;
+    c.R.on = 1;
+    c.R.t = 235;
+    c.R.a = sign * p.amp;
+    c.R.w = p.w;
+    c.S.on = isInf ? 0 : 1;
+    if (c.S.on) { c.S.t = 290; c.S.a = -sign * 0.65; c.S.w = 24; }
+    return b;
+  }
+
+  if (k === 'AF_NARROW') {
+    c.P.on = 0;
+    b.fib = fibAmp(L);
+    return b;
+  }
+
+  if (k === 'AF_ABERRANT') {
+    c.P.on = 0;
+    b.fib = fibAmp(L);
+    const sign = (L === 'V1' || L === 'V2') ? 1 : (isInf ? -1 : 1);
+    c.R.w = 34;
+    c.R.a = sign * Math.max(0.8, Math.abs(c.R.a || 1.0));
+    b.subs.push(sub("R'", 305, sign * 0.45, 18));
+    return b;
+  }
+
+  return b;
+}
+
+Object.assign(AVB_PAT,{
+ '心室細動':()=>buildIrregularTachyPattern('心室細動'),
+ 'トルサードポアンツ':()=>buildIrregularTachyPattern('トルサードポアンツ'),
+ '多形性心室頻拍':()=>buildIrregularTachyPattern('多形性心室頻拍'),
+ '偽性心室頻拍(WPW+AF)':()=>buildIrregularTachyPattern('偽性心室頻拍(WPW+AF)'),
+ '変行伝導・PVC混在心房細動':()=>buildIrregularTachyPattern('変行伝導・PVC混在心房細動')});
+/* 各誘導12秒の縦並び表示（洞停止・徐脈頻脈症候群で使用。拍の並びは0msから、全誘導で揃える） */
+const STACKED_RH=['洞停止','徐脈頻脈症候群','トルサードポアンツ'];
+function isStacked(){return menuSel.some(x=>STACKED_RH.includes(x))}
+function twelveAny(ex_){return isStacked()?twelveStackedSVG(ex_):twelveSVG(ex_)}
+function twelveStackedSVG(ex_){const DUR=12000,RH=110,P=20,X0=P+36,CW=DUR*.1,W=X0+CW+20,H=LEADS.length*RH+48+(ex_?26:6),TLS={},AMP={};
+ LEADS.forEach(L=>{const s=getStrip(L),tl=[];let t=(s[0]&&s[0].off)||0,i=0;if(s.length)while(t<DUR+800&&i<400){const c=s[i%s.length];tl.push([t,c.beat,c.rr]);t+=c.rr;i++}TLS[L]=tl;
+  AMP[L]=Math.max(0,...tl.flatMap(([,b])=>[...Object.values(b.comps).filter(c=>c.on).map(c=>Math.abs(c.a)),...b.subs.filter(x=>x.on).map(x=>Math.abs(x.a))]))});
+ const chestHalf=LEADS.slice(6).some(x=>AMP[x]>1.6),half=L=>L[0]==='V'?chestHalf:AMP[L]>1.6;/* 胸部誘導は1つでも半感度ならすべて5mm */
+ const tr=(L,oy)=>{const sc=half(L)?20:40;let d='';for(let x=0;x<=DUR;x+=4){let v=0,ls=null;for(const[s0,b,r]of TLS[L]){if(s0>x)break;ls=[s0,b,r];if(x-s0<=800)v+=val(b,x-s0)}if(ls&&(ls[1].fib||ls[1].fl)&&x-ls[0]<ls[2])v+=bgw(ls[1],x);d+=(x?'L':'M')+(X0+x*.1).toFixed(1)+' '+(oy-v*sc).toFixed(1)}return d};
+ const path=d=>`<path d="${d}" fill="none" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/>`;let g='';
+ LEADS.forEach((L,i)=>{const oy=i*RH+20+RH/2,h=half(L);g+=path(tr(L,oy))+`<text x="${P+14}" y="${i*RH+34}" font-size="18" font-weight="700" font-family="sans-serif" fill="#111">${L}</text>`+path(`M${P+2} ${oy}V${oy-(h?20:40)}H${P+10}V${oy}`)+(h?`<text x="${P+2}" y="${oy-24}" font-size="9" fill="#555" font-family="sans-serif">5mm/mV</text>`:'');
+  if(!ex_)g+=`<rect x="3" y="${i*RH+12}" width="${W-6}" height="${RH+2}" fill="transparent" stroke="var(--ac)" stroke-width="0" style="cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none" onpointerdown="this.setAttribute('stroke-width','5')" onpointerup="this.setAttribute('stroke-width','0')" onpointerleave="this.setAttribute('stroke-width','0')" onclick="editLead('${L}')"/>`});
+ const grid=g3||ex_;
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><pattern id="gmK" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M4 0V4H0" fill="none" stroke="#f3c9cf" stroke-width=".5"/></pattern><pattern id="gMK" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0V20H0" fill="none" stroke="#e49aa6" stroke-width=".9"/></pattern></defs><rect width="${W}" height="${H}" fill="#fffdfb"/>${grid?`<rect width="${W}" height="${H}" fill="url(#gmK)"/><rect width="${W}" height="${H}" fill="url(#gMK)"/>`:''}${g}<text x="${W-10}" y="${H-8}" font-size="20" font-weight="700" fill="#555" text-anchor="end" font-family="sans-serif">© ECG Maker</text>${ex_?`<text x="230" y="${H-8}" font-size="11" fill="#555" font-family="sans-serif">https://claude.ai/artifact/PdL5QBWhesT53N1Xr3xZ8r  ／ HR ${HR}/min</text>`:''}<text x="${P}" y="${H-8}" font-size="11" fill="#555" font-family="sans-serif">10mm/1mV　25mm/s</text></svg>`}
+function setAvb3Wide(v){avb3Wide=v;avb3Q=Math.min(v?36:44,avb3P-1);buildFromMenu()}
+function patSingle(name){const sp=RHYTHM_DEF[name];if(sp&&sp.hr)HR=sp.hr;const R=60000/HR,a=[];
+ if(name==='二段脈'){for(let i=0;i<4;i++)a.push(['normal',R*.65],['PVC',R*1.35])}
+ else if(name==='心房細動'){for(let i=0;i<10;i++)a.push(['AF',R*(.6+Math.random()*.8)])}
+ else if(name==='移動性ペースメーカー'){[0,0,1,2,3,3,4,5,0,0].forEach(i=>a.push(['WP'+i,R*WPR[i]]))}
+ else if(name==='心房粗動'){const r=Math.max(1,Math.round(R/200))*200;for(let i=0;i<8;i++)a.push(['AFL',r])}
+ else if(AVB_PAT[name])return AVB_PAT[name](R);
+ else{const k=sp?sp.k:'normal';for(let i=0;i<8;i++)a.push([k,R])}
+ return a}
+function patMenu(rh){if(rh.length===0)return patSingle('洞調律');if(rh.length===1)return patSingle(rh[0]);
+ const own=rh.find(x=>RHYTHM_PAIRS[x]),mod=rh.find(x=>x!==own),a=[],sp=RHYTHM_DEF[mod];if(sp&&sp.hr)HR=sp.hr;const R=60000/HR;
+ if(own==='心房細動'){if(mod==='二段脈'){for(let i=0;i<4;i++)a.push(['AF',R*(.45+Math.random()*.3)],['PVC',R*(1.2+Math.random()*.5)])}
+  else{const k=(mod==='心室固有調律'||mod==='促進性心室固有調律')?'AFVR':'AF';for(let i=0;i<8;i++)a.push([k,R])}}
+ else{const k={'心房粗動':'AFL','冠静脈洞調律':'CSR','左房調律':'LAR'}[own],t=x=>k==='AFL'?Math.max(1,Math.round(x/200))*200:x;for(let i=0;i<4;i++)a.push([k,t(R*.65)],['PVC',t(R*1.35)])}
+ return a}
+function toggleT(n,on){if(!guardMenu())return;if(on)tSel[n]=tSel[n]||[];else delete tSel[n];buildFromMenu()}
+function toggleTLead(n,L,on){if(!guardMenu())return;tSel[n]=tSel[n]||[];const i=tSel[n].indexOf(L);if(on&&i<0)tSel[n].push(L);if(!on&&i>=0)tSel[n].splice(i,1);buildFromMenu()}
+function toggleElev(n,on){if(!guardMenu())return;if(on)elevSel[n]=elevSel[n]||[];else delete elevSel[n];buildFromMenu()}
+function toggleElevLead(n,L,on){if(!guardMenu())return;elevSel[n]=elevSel[n]||[];const i=elevSel[n].indexOf(L);if(on&&i<0)elevSel[n].push(L);if(!on&&i>=0)elevSel[n].splice(i,1);buildFromMenu()}
+function toggleDep(n,on){if(!guardMenu())return;if(on)depSel[n]=depSel[n]||[];else delete depSel[n];buildFromMenu()}
+function toggleDepLead(n,L,on){if(!guardMenu())return;if(n==='de Winter pattern'&&!['V1','V2','V3','V4','V5','V6'].includes(L))return;depSel[n]=depSel[n]||[];const i=depSel[n].indexOf(L);if(on&&i<0)depSel[n].push(L);if(!on&&i>=0)depSel[n].splice(i,1);buildFromMenu()}
+function toggleOther(kind,n,on){if(!guardMenu())return;const a=kind==='pacing'?pacingSel:stSel;const i=a.indexOf(n);if(on&&i<0)a.push(n);if(!on&&i>=0)a.splice(i,1);buildFromMenu()}
+function setTrans(n,on){if(!guardMenu())return;transLead=on?n:null;buildFromMenu()}
+function applyOther(){const chest=['V1','V2','V3','V4','V5','V6'],ang={'Ⅰ':0,'Ⅱ':60,'Ⅲ':120,'aVR':-150,'aVL':-30,'aVF':90};
+ const ax={'右軸偏位':120,'左軸偏位':-60,'北西軸':-120,'0°':0,'-30°':-30,'+60°':60,'+90°':90,'+120°':120}[axisSel];
+ Object.entries(strips).forEach(([L,s])=>s.forEach(c=>{const b=c.beat,cp=b.comps;if(!cp.R.on&&!cp.S.on)return;
+  if(transLead&&!menuSel.some(x=>['右脚ブロック','左脚ブロック'].includes(x))&&chest.includes(L)){const d=chest.indexOf(L)-chest.indexOf(transLead),r=Math.max(.15,Math.min(1.4,.8+d*.35)),sv=Math.max(.15,Math.min(1.4,.8-d*.35));cp.R.on=1;cp.R.a=r;cp.S.on=1;cp.S.a=-sv}
+  if(axisSel&&ang[L]!=null){let net;if(axisSel==='不定軸')net=L==='aVR'?.6:-.7;else net=Math.cos((ax-ang[L])*Math.PI/180);if(net>=0){cp.R.on=1;cp.R.a=Math.max(.1,net);cp.S.on=1;cp.S.a=-.08}else{cp.R.on=1;cp.R.a=.1;cp.S.on=1;cp.S.a=net}}
+  if(pacingSel.includes('Aペーシング')&&cp.P.on)b.subs.push(sub('Aペーシング',cp.P.t-30,.5,2));
+  if(pacingSel.includes('Vペーシング')&&cp.R.on)b.subs.push(sub('Vペーシング',cp.Q.t-24,.6,2));
+  if(pacingSel.includes('CRT')&&cp.R.on){b.subs.push(sub('CRT',cp.Q.t-24,.6,2));b.subs.push(sub('CRT',cp.Q.t-10,.45,2))}
+  for(const [ty,leads] of Object.entries(elevSel))if(leads.includes(L)){
+   b.st.on=1;b.stCurve=0;
+   if(ty==='上凸型'){b.st.a=.34;b.stSlope=0;b.stCurve=.14;if(cp.T.on){cp.T.a=Math.max(cp.T.a,.42);cp.T.w=56}}
+   if(ty==='凹型'){b.st.a=.14;b.stSlope=.0009;b.stCurve=-.07;b.sj=1;if(cp.T.on){cp.T.a=Math.max(cp.T.a,.32);cp.T.t+=25}}
+   if(ty==='水平型'){b.st.a=.24;b.stSlope=0;if(cp.T.on){cp.T.w=38}}
+   if(ty==='斜め上昇型'){b.st.a=.12;b.stSlope=.0013;if(cp.T.on){cp.T.a=Math.max(cp.T.a,.38);cp.T.t+=20}}
+   /* 左脚ブロック時は修正Sgarbossa基準（Smith基準）を反映 */
+   if(COND==='LBBB'){const sDepth=cp.S.on&&cp.S.a<0?Math.abs(cp.S.a):0,rHeight=cp.R.on&&cp.R.a>0?cp.R.a:0;
+    if(sDepth>rHeight&&sDepth>=.5){b.st.a=Math.max(b.st.a,+(sDepth*.30).toFixed(2))}/* discordant: ST/S > 0.25 */
+    else{b.st.a=Math.max(b.st.a,.15)}/* concordant: ST上昇 > 1mm */
+   }
+  }
+  for(const [ty,leads] of Object.entries(depSel))if(leads.includes(L)){if(ty==='de Winter pattern'){if(!chest.includes(L))continue;b.st.on=1;b.st.a=-.22;b.stSlope=.0015;b.stCurve=0;if(cp.T.on){cp.T.a=Math.max(cp.T.a,.72);cp.T.w=46}}else{const sp={'J型':[-.2,.0016],'SU型':[-.15,.0006],'H型':[-.2,0],'DS型':[-.08,-.0009]}[ty];b.st.on=1;b.st.a=sp[0];b.stSlope=sp[1];b.stCurve=0}}
+  for(const [ty,leads] of Object.entries(tSel))if(leads.includes(L)&&cp.T.on){
+   if(ty==='冠性T波'){cp.T.a=-.45;cp.T.w=26}
+   if(ty==='巨大陰性T波'){cp.T.a=-1.2;cp.T.w=34}
+   if(ty==='QT延長を伴う'){cp.T.a=-.6;cp.T.w=70;cp.T.t+=130}}}))}
+function buildFromMenu(){const q=menuSel.filter(x=>GQ.includes(x)),r=menuSel.filter(x=>!GQ.includes(x)&&!GH.includes(x)),alt=q.includes('交代性脚ブロック');
+ const qk=q.filter(x=>QKEY[x]).map(x=>QKEY[x]).sort((a,b)=>a==='RBBB'?-1:b==='RBBB'?1:0);
+ COND=alt||!qk.length?'正常':qk.join('+');HYP=menuSel.find(x=>GH.includes(x))||null;AVB1=r.includes('1度房室ブロック');
+ let pat=patMenu(r.filter(x=>x!=='1度房室ブロック'));const leads=isPro?LEADS:['Ⅱ'];
+ if(alt)pat=pat.map(([k,t,ph],j)=>[k==='normal'?(j<pat.length/2?'CBL':'CBR'):k,t,ph]);
+ leads.forEach(L=>{const s=pat.map(([k,r,ph])=>({id:cnt++,name:KIND_NAME[k]||(k.startsWith('WP')?'移動性':k),kind:k,ph,rr:Math.round(r/10)*10,beat:mk(k,L,ph)}));strips[L]=s;if(L===curLead)seq=s});
+  applyOther();
+  if(!isPro)menuMsg=(menuMsg?menuMsg+' ':'')+'FreeプランではⅡ誘導のみ反映されます。';
+ render3()}
+function resetAll(){menuSel=[];transLead=null;axisSel=null;pacingSel=[];stSel=[];elevSel={};depSel={};tSel={};menuMsg='';avb3Wide=false;avb3P=75;avb3Q=44;COND='正常';HYP=null;AVB1=false;HR=75;strips={};seq=defStrip(curLead);strips[curLead]=seq;render3()}
+function go(n){strips[curLead]=seq;step=n;[2,3].forEach(i=>{$('#s'+i).style.display=i===n?'':'none'});if(n===2){selB=selK=null;hist=[];stRead='';renderRC();render2()}if(n===3)render3()}
+beat=leadBeat('Ⅱ');seq=defStrip('Ⅱ');go(3);
+</script></body></html>
