@@ -203,7 +203,7 @@ async function shareImg(){if(!pngBlob)return;const f=new File([pngBlob],'ecg-mak
 let strips={};
 let COND='正常';
 /* QRS形の表：各誘導の波 [QRS始まりからの時間ms, 高さmm(負=下向き), σms]。x=追加の山(R'・分裂・結節)。QRS約0.12秒の完全ブロック */
-const CT={RBBB:{"Ⅰ":{"q":[10,-1,4],"r":[28,6,7],"s":[92,-3,20],"T":3},"Ⅱ":{"r":[28,8,7],"s":[85,-2,14],"T":3},"Ⅲ":{"r":[28,4,7],"s":[55,-1,8],"x":[[92,2,10]],"T":1},"aVR":{"r":[22,1.5,6],"s":[55,-6,15],"x":[[96,2.5,14]],"T":-2},"aVL":{"r":[28,2,7],"s":[92,-3,20],"T":1},"aVF":{"r":[28,5,7],"s":[85,-1.5,14],"T":2},"V1":{"r":[22,3,7],"s":[50,-2.5,8],"x":[[100,11,16]],"T":-3,"ST":-1},"V2":{"r":[22,5,7],"s":[52,-8,9],"x":[[98,8,14]],"T":-1},"V3":{"r":[22,8,7],"s":[55,-9,9],"x":[[98,2,12]],"T":1.5},"V4":{"r":[28,12,8],"s":[85,-5,14],"T":3},"V5":{"q":[10,-1,4],"r":[28,12,8],"s":[96,-3.5,27],"T":3},"V6":{"q":[10,-1,4],"r":[28,9,8],"s":[96,-3,27],"T":3}},
+const CT={RBBB:{"Ⅰ":{"q":[10,-1,4],"r":[28,6,7],"s":[92,-3,20],"T":3},"Ⅱ":{"r":[28,8,7],"s":[85,-2,14],"T":3},"Ⅲ":{"r":[24,2,6],"s":[56,-6,11],"x":[[92,1.5,9]],"T":-1},"aVR":{"r":[22,1.5,6],"s":[55,-6,15],"x":[[96,2.5,14]],"T":-2},"aVL":{"r":[28,2,7],"s":[92,-3,20],"T":1},"aVF":{"r":[28,5,7],"s":[85,-1.5,14],"T":2},"V1":{"r":[22,3,7],"s":[50,-2.5,8],"x":[[100,11,16]],"T":-3,"ST":-1},"V2":{"r":[22,5,7],"s":[52,-8,9],"x":[[98,8,14]],"T":-1},"V3":{"r":[22,8,7],"s":[55,-9,9],"x":[[98,2,12]],"T":1.5},"V4":{"r":[28,12,8],"s":[85,-5,14],"T":3},"V5":{"q":[10,-1,4],"r":[28,12,8],"s":[96,-3.5,27],"T":3},"V6":{"q":[10,-1,4],"r":[28,9,8],"s":[96,-3,27],"T":3}},
 LBBB:{"Ⅰ":{"r":[42,5.3,14],"x":[[70,5.3,14,"R幅広"]],"T":-2.5,"ST":-1},"Ⅱ":{"r":[52,5,14],"x":[[72,1,3.5,"結節"]],"T":-1.5,"ST":-0.5},"Ⅲ":{"s":[58,-5,18],"T":1,"ST":0.5},"aVR":{"s":[58,-9,20],"T":3,"ST":1},"aVL":{"r":[42,3.6,14],"x":[[70,3.6,14,"R幅広"]],"T":-3,"ST":-1},"aVF":{"r":[40,3,10],"s":[88,-3,16],"T":-0.5},"V1":{"r":[18,1,5],"s":[72,-20,32],"T":5,"ST":3},"V2":{"r":[18,1.5,5],"s":[72,-24,32],"T":6,"ST":3},"V3":{"r":[20,2.5,6],"s":[66,-18,22],"T":5,"ST":2},"V4":{"r":[40,8,12],"s":[88,-10,18],"T":-2,"ST":-0.5},"V5":{"r":[50,10,9],"x":[[70,8,7,"R分裂"]],"T":-3.5,"ST":-1.5},"V6":{"r":[50,9,9],"x":[[70,7,7,"R分裂"]],"T":-3,"ST":-1}}};
 /* 追加のQRS形：脚枝ブロック(LAH/LPH＝QRS約0.09秒)と2枝ブロック(RBBB+LAH/LPH＝0.12秒)。表の形式はRBBB/LBBBと同じ */
 const CTD={RBBB:120,LBBB:120,LAH:90,LPH:90,'RBBB+LAH':120,'RBBB+LPH':120};
@@ -304,21 +304,21 @@ const WPS=[[1,4],[.7,3.6],[.3,3],[-.5,2.6],[-.2,3],[.6,3.7]],WPR=[1,1.05,1.15,1.
 function flw(a,t){const p=(((t%200)+200)%200)/200;return a*(p<.7?.5-p/.7:-.5+(p-.7)/.3)}
 const AFL_RATIO_RR={'2:1':400,'3:1':600,'4:1':800};
 let aflRatioSel=['2:1'],aflTypeSel=['コモン'];
-const AFL_POL={'コモン':{'Ⅰ':.2,'Ⅱ':-1,'Ⅲ':-1,aVR:.6,aVL:.2,aVF:-1,V1:.9,V2:.4,V3:.1,V4:-.1,V5:-.2,V6:-.2,cycle:200},'リバースコモン':{'Ⅰ':-.2,'Ⅱ':1,'Ⅲ':1,aVR:-.6,aVL:-.2,aVF:1,V1:-.9,V2:-.4,V3:-.1,V4:.1,V5:.2,V6:.2,cycle:200},'アンコモン':{'Ⅰ':.4,'Ⅱ':.5,'Ⅲ':-.4,aVR:-.3,aVL:.5,aVF:.2,V1:-.5,V2:.6,V3:.3,V4:.2,V5:.1,V6:.1,cycle:180}};
+const AFL_POL={'コモン':{'Ⅰ':.25,'Ⅱ':-1.1,'Ⅲ':-1.15,aVR:.7,aVL:.25,aVF:-1.1,V1:1.0,V2:.45,V3:.1,V4:-.1,V5:-.2,V6:-.2,cycle:200},'リバースコモン':{'Ⅰ':-.2,'Ⅱ':1,'Ⅲ':1,aVR:-.6,aVL:-.2,aVF:1,V1:-.9,V2:-.4,V3:-.1,V4:.1,V5:.2,V6:.2,cycle:200},'アンコモン':{'Ⅰ':.4,'Ⅱ':.5,'Ⅲ':-.4,aVR:-.3,aVL:.5,aVF:.2,V1:-.5,V2:.6,V3:.3,V4:.2,V5:.1,V6:.1,cycle:180}};
 function aflWave(amp, t, cycle = 200) {
   const p = (((t % cycle) + cycle) % cycle) / cycle;
-  // 陰性の鋸歯状を基準にする。0..0.78 で緩やかに下り、0.78..1.0 で急峻に立ち上がる
-  const split = 0.78;
+  // 0..0.72 でなだらかに下降（頂点・底はコサイン補間で丸める）、0.72..1.0 で急峻に立ち上げ
+  const split = 0.72;
   let shape;
   if (p < split) {
     const x = p / split;
-    shape = -(0.5 - 0.5 * Math.cos(Math.PI * Math.pow(x, 1.15)));
+    const smooth = 0.5 - 0.5 * Math.cos(Math.PI * Math.pow(x, 1.08));
+    shape = -smooth - 0.08 * Math.sin(Math.PI * x);
   } else {
     const x = (p - split) / (1 - split);
-    shape = -1 + (0.5 - 0.5 * Math.cos(Math.PI * Math.pow(x, 0.65)));
+    const rise = 0.5 - 0.5 * Math.cos(Math.PI * Math.pow(x, 0.55));
+    shape = -1 + rise;
   }
-  shape += -0.12 * Math.sin(Math.PI * p);
-  // amp の符号が誘導の極性。陰性誘導はそのまま、陽性誘導は反転する
   return (amp >= 0 ? -shape : shape) * Math.abs(amp);
 }
 function currentAflSpec(){const type=aflTypeSel[0]||'コモン',ratio=aflRatioSel[0]||'2:1';return{type,ratio,rr:AFL_RATIO_RR[ratio]||400,pol:AFL_POL[type]||AFL_POL['コモン']}}
@@ -341,7 +341,7 @@ function mk(k,L,ph){
  const b=leadBeat(L),c=b.comps,p=NORM[L].P,sg=p<0?-1:1;
  if(k==='AF'||k==='TBS_AF'){c.P.on=0;b.fib=fibAmp(L)}
   if(k==='TBS_PAUSE')c.P.on=0;
- if(k==='AFL'){const sp=currentAflSpec();c.P.on=0;const ampScale={'2:1':1,'3:1':.85,'4:1':.7}[sp.ratio]||1;b.fl=(sp.pol[L]??FLG[L])*.28*ampScale;b.flCycle=sp.pol.cycle}
+ if(k==='AFL'){const sp=currentAflSpec();c.P.on=0;c.T.on=0;b.st.on=0;const ampScale={'2:1':1,'3:1':.85,'4:1':.7}[sp.ratio]||1;b.fl=(sp.pol[L]??FLG[L])*.28*ampScale;b.flCycle=sp.pol.cycle}
  if(k==='JR'||k==='AJR'||k==='AS'||k==='SVR'||k==='SAB3')c.P.on=0;
  if(k==='JR'){const keep=beat;beat=b;const j=jpt();beat=keep;b.subs.push(sub('逆行性P',j+55,-sg*Math.max(.05,Math.abs(p)/10*.7),14))}
  if(k==='SVR'){const keep=beat;beat=b;setQRS(3);beat=keep;const t=NORM[L].T;c.T.w=28;c.T.a=(t<0?-1:1)*Math.max(.5,Math.abs(t)/10*2.5)}
