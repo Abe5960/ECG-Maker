@@ -299,7 +299,13 @@ const FW={'Ⅰ':.3,'Ⅱ':.6,'Ⅲ':.6,aVR:.5,aVL:.3,aVF:.6,V1:1,V2:.8,V3:.4,V4:.2
 const VRS={'Ⅰ':.4,'Ⅱ':-.9,'Ⅲ':-1.2,aVR:.5,aVL:.7,aVF:-1.1,V1:.1,V2:-.9,V3:-1,V4:-.9,V5:-.8,V6:-.7};
 const WPS=[[1,4],[.7,3.6],[.3,3],[-.5,2.6],[-.2,3],[.6,3.7]],WPR=[1,1.05,1.15,1.2,1.1,1];
 function flw(a,t){const p=(((t%200)+200)%200)/200;return a*(p<.7?.5-p/.7:-.5+(p-.7)/.3)}
-function bgw(b,t){return b.fib?fibw(b.fib,t):b.fl?flw(b.fl,t):0}
+const AFL_RATIO_RR={'2:1':400,'3:1':600,'4:1':800};
+let aflRatioSel=['2:1'],aflTypeSel=['コモン'];
+const AFL_POL={'コモン':{'Ⅰ':.2,'Ⅱ':-1,'Ⅲ':-1,aVR:.6,aVL:.2,aVF:-1,V1:.9,V2:.4,V3:.1,V4:-.1,V5:-.2,V6:-.2,cycle:200},'リバースコモン':{'Ⅰ':-.2,'Ⅱ':1,'Ⅲ':1,aVR:-.6,aVL:-.2,aVF:1,V1:-.9,V2:-.4,V3:-.1,V4:.1,V5:.2,V6:.2,cycle:200},'アンコモン':{'Ⅰ':.4,'Ⅱ':.5,'Ⅲ':-.4,aVR:-.3,aVL:.5,aVF:.2,V1:-.5,V2:.6,V3:.3,V4:.2,V5:.1,V6:.1,cycle:180}};
+function aflWave(amp,t,cycle=200){const p=(((t%cycle)+cycle)%cycle)/cycle;const saw=amp>=0?(p<.75?-0.45+(p/.75)*1.15:0.7-((p-.75)/.25)*1.15):(p<.75?0.45-(p/.75)*1.15:-0.7+((p-.75)/.25)*1.15);return saw*Math.abs(amp)}
+function currentAflSpec(){const type=aflTypeSel[0]||'コモン',ratio=aflRatioSel[0]||'2:1';return{type,ratio,rr:AFL_RATIO_RR[ratio]||400,pol:AFL_POL[type]||AFL_POL['コモン']}}
+function toggleAflOpt(kind,val,on){if(!guardMenu())return;if(kind==='ratio')aflRatioSel=on?[val]:(aflRatioSel.length?aflRatioSel:['2:1']);if(kind==='type')aflTypeSel=on?[val]:(aflTypeSel.length?aflTypeSel:['コモン']);if(!menuSel.includes('心房粗動'))menuSel=menuSel.filter(x=>!GQ.includes(x)&&!GH.includes(x)).concat('心房粗動');buildFromMenu()}
+function bgw(b,t){return b.fib?fibw(b.fib,t):b.fl?aflWave(b.fl,t,b.flCycle||200):0}
 function fibAmp(L){const p=NORM[L].P;return (p<0?-1:1)*(Math.abs(p)/10*.4+.04)*FW[L]}
 function mk(k,L,ph){
  if(IRR_KINDS.includes(k)){const b=leadBeat(L),keep=beat;beat=b;try{return applyIrregularTachyKind(b,k,L,ph)}finally{beat=keep}}
@@ -313,7 +319,7 @@ function mk(k,L,ph){
  const b=leadBeat(L),c=b.comps,p=NORM[L].P,sg=p<0?-1:1;
  if(k==='AF'||k==='TBS_AF'){c.P.on=0;b.fib=fibAmp(L)}
   if(k==='TBS_PAUSE')c.P.on=0;
- if(k==='AFL'){c.P.on=0;b.fl=FLG[L]*.2}
+ if(k==='AFL'){const sp=currentAflSpec();c.P.on=0;b.fl=(sp.pol[L]??FLG[L])*.28;b.flCycle=sp.pol.cycle}
  if(k==='JR'||k==='AJR'||k==='AS'||k==='SVR'||k==='SAB3')c.P.on=0;
  if(k==='JR'){const keep=beat;beat=b;const j=jpt();beat=keep;b.subs.push(sub('逆行性P',j+55,-sg*Math.max(.05,Math.abs(p)/10*.7),14))}
  if(k==='SVR'){const keep=beat;beat=b;setQRS(3);beat=keep;const t=NORM[L].T;c.T.w=28;c.T.a=(t<0?-1:1)*Math.max(.5,Math.abs(t)/10*2.5)}
@@ -339,6 +345,7 @@ function menuHTML(){const avail=n=>GQ.includes(n)||GH.includes(n)||RHYTHM_LIST.i
  const item=n=>{const dis=menuSel.some(x=>['右脚ブロック','左脚ブロック'].includes(x));
  if(['上肢左右'].includes(n))return `<label style="display:block;padding:9px 8px;font-size:13px;border-bottom:1px solid var(--ln)"><input type="checkbox" ${misSel.includes(n)?'checked':''} onchange="toggleMis('${n}',this.checked)"> ${n}</label>`;
  if(n==='胸部'){const on=misSel.includes(n);return `<div><label style="display:block;padding:9px 8px;font-size:13px;border-bottom:1px solid var(--ln)"><input type="checkbox" ${on?'checked':''} onchange="toggleMis('${n}',this.checked)"> ${n}</label>${on?`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:6px 8px;border-bottom:1px solid var(--ln)">${['V1','V2','V3','V4','V5','V6'].map(L=>`<label style="font-size:12px"><input type="checkbox" ${chestMis.includes(L)?'checked':''} onchange="toggleChestMis('${L}',this.checked)"> ${L}</label>`).join('')}</div>`:''}</div>`}
+ if(n==='心房粗動'){const on=menuSel.includes('心房粗動');const opts=['2:1','3:1','4:1','コモン','アンコモン','リバースコモン'];const chk=(o,kind)=>(kind==='ratio'?aflRatioSel:aflTypeSel).includes(o)?'checked':'';return `<div><label style="display:block;padding:9px 8px;font-size:13px;border-bottom:1px solid var(--ln);cursor:pointer"><input type="checkbox" ${on?'checked':''} onchange="toggleMenu('心房粗動')"> 心房粗動</label>${on?`<div style="margin-left:18px;padding:6px 8px;border-bottom:1px solid var(--ln);display:grid;grid-template-columns:repeat(2,1fr);gap:4px">${opts.map(o=>{const kind=['2:1','3:1','4:1'].includes(o)?'ratio':'type';return `<label style="font-size:12px"><input type="checkbox" ${chk(o,kind)} onchange="toggleAflOpt('${kind}','${o}',this.checked)"> ${o}</label>`}).join('')}</div>`:''}</div>`}
  if(/^V[1-6]$/.test(n))return `<label style="display:block;padding:9px 8px;font-size:13px;border-bottom:1px solid var(--ln);opacity:${dis?.45:1}"><input type="checkbox" ${transLead===n?'checked':''} ${dis?'disabled':''} onchange="setTrans('${n}',this.checked)"> ${n}${dis?'（脚ブロック時は選択不可）':''}</label>`;
  if(['Aペーシング','Vペーシング','CRT'].includes(n))return `<label style="display:block;padding:9px 8px;font-size:13px;border-bottom:1px solid var(--ln)"><input type="checkbox" ${pacingSel.includes(n)?'checked':''} onchange="toggleOther('pacing','${n}',this.checked)"> ${n}</label>`;
  if(['J型','SU型','H型','DS型','de Winter pattern'].includes(n)){if(!stSel.includes('ST低下'))return '';const on=n in depSel,pool=n==='de Winter pattern'?LEADS.slice(6):LEADS;
@@ -355,8 +362,8 @@ function menuHTML(){const avail=n=>GQ.includes(n)||GH.includes(n)||RHYTHM_LIST.i
  const panel=megaOpen===null?'':`<div style="background:var(--pn);border:1px solid var(--ln);border-top:0;color:var(--ink);padding:18px 20px"><div style="font-size:17px;font-weight:700;border-bottom:2px solid var(--ac);padding-bottom:8px;margin-bottom:14px">${MEGA[megaOpen][0]}</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:24px">${MEGA[megaOpen][1].map(([child,items])=>`<div><div style="font-size:15px;font-weight:700;color:var(--ac);margin-bottom:4px">${child}</div>${items.map(item).join('')}</div>`).join('')}</div><div style="text-align:center;margin-top:10px"><button onclick="megaOpen=null;render3()" aria-label="メニューを畳む" style="background:transparent;border:0;color:var(--ac);font-size:20px;cursor:pointer;padding:6px 18px">▲</button></div></div>`;
  return `<div style="width:100%;margin:4px 0"><div style="display:flex;overflow-x:auto;background:var(--pn);border:1px solid var(--ln)">${bar}</div>${panel}${avb3HTML()}<div class="hint" style="color:var(--ac2);margin:4px 0 0">${menuMsg}</div>${snapshot?'<button class="b" style="margin-top:6px" onclick="restoreSnap()">編集した状態に戻す</button>':''}</div>`}
 function guardMenu(){if(!edited)return true;if(!confirm('編集した内容が消えます。メニューを変更しますか？')){render3();return false}
- snapshot=JSON.stringify({strips,menuSel,transLead,axisSel,pacingSel,stSel,elevSel,depSel,tSel,misSel,chestMis,HR,curLead});edited=false;return true}
-function restoreSnap(){if(!snapshot)return;const o=JSON.parse(snapshot);strips=o.strips;menuSel=o.menuSel;transLead=o.transLead;axisSel=o.axisSel;pacingSel=o.pacingSel;stSel=o.stSel;elevSel=o.elevSel||{};depSel=o.depSel;tSel=o.tSel;misSel=o.misSel||[];chestMis=o.chestMis||[];HR=o.HR;curLead=o.curLead;seq=strips[curLead]||seq;snapshot=null;edited=true;render3()}
+ snapshot=JSON.stringify({strips,menuSel,transLead,axisSel,pacingSel,stSel,elevSel,depSel,tSel,misSel,chestMis,aflRatioSel,aflTypeSel,HR,curLead});edited=false;return true}
+function restoreSnap(){if(!snapshot)return;const o=JSON.parse(snapshot);strips=o.strips;menuSel=o.menuSel;transLead=o.transLead;axisSel=o.axisSel;pacingSel=o.pacingSel;stSel=o.stSel;elevSel=o.elevSel||{};depSel=o.depSel;tSel=o.tSel;misSel=o.misSel||[];chestMis=o.chestMis||[];aflRatioSel=o.aflRatioSel||['2:1'];aflTypeSel=o.aflTypeSel||['コモン'];HR=o.HR;curLead=o.curLead;seq=strips[curLead]||seq;snapshot=null;edited=true;render3()}
 function setAxis(n,on){if(!guardMenu())return;axisSel=on?n:null;buildFromMenu()}
 function toggleMenu(n){if(!guardMenu())return;let q=menuSel.filter(x=>GQ.includes(x)),h=menuSel.filter(x=>GH.includes(x)),r=menuSel.filter(x=>!GQ.includes(x)&&!GH.includes(x));menuMsg='';
  if(n==='1度房室ブロック'&&!r.includes(n)&&q.some(x=>x.startsWith('WPW'))){q=q.filter(x=>!x.startsWith('WPW'));menuMsg='WPW症候群と1度房室ブロックは同時に選べないため、切り替えました。'}
@@ -760,7 +767,7 @@ function patSingle(name){const sp=RHYTHM_DEF[name];if(sp&&sp.hr)HR=sp.hr;const R
  if(name==='二段脈'){for(let i=0;i<4;i++)a.push(['normal',R*.65],['PVC',R*1.35])}
  else if(name==='心房細動'){for(let i=0;i<10;i++)a.push(['AF',R*(.6+Math.random()*.8)])}
  else if(name==='移動性ペースメーカー'){[0,0,1,2,3,3,4,5,0,0].forEach(i=>a.push(['WP'+i,R*WPR[i]]))}
- else if(name==='心房粗動'){const r=Math.max(1,Math.round(R/200))*200;for(let i=0;i<8;i++)a.push(['AFL',r])}
+ else if(name==='心房粗動'){const sp=currentAflSpec();HR=Math.round(60000/sp.rr);for(let i=0;i<8;i++)a.push(['AFL',sp.rr])}
  else if(AVB_PAT[name])return AVB_PAT[name](R);
  else{const k=sp?sp.k:'normal';for(let i=0;i<8;i++)a.push([k,R])}
  return a}
@@ -818,7 +825,7 @@ function buildFromMenu(){const q=menuSel.filter(x=>GQ.includes(x)),r=menuSel.fil
   applyOther();applyMis();
   if(!isPro)menuMsg=(menuMsg?menuMsg+' ':'')+'FreeプランではⅡ誘導のみ反映されます。';
  render3()}
-function resetAll(){menuSel=[];transLead=null;axisSel=null;pacingSel=[];stSel=[];elevSel={};depSel={};tSel={};misSel=[];chestMis=[];menuMsg='';avb3Wide=false;avb3P=75;avb3Q=44;COND='正常';HYP=null;AVB1=false;HR=75;strips={};seq=defStrip(curLead);strips[curLead]=seq;render3()}
+function resetAll(){menuSel=[];transLead=null;axisSel=null;pacingSel=[];stSel=[];elevSel={};depSel={};tSel={};misSel=[];chestMis=[];aflRatioSel=['2:1'];aflTypeSel=['コモン'];menuMsg='';avb3Wide=false;avb3P=75;avb3Q=44;COND='正常';HYP=null;AVB1=false;HR=75;strips={};seq=defStrip(curLead);strips[curLead]=seq;render3()}
 function go(n){strips[curLead]=seq;step=n;[2,3].forEach(i=>{$('#s'+i).style.display=i===n?'':'none'});if(n===2){selB=selK=null;hist=[];stRead='';renderRC();render2()}if(n===3)render3()}
 beat=leadBeat('Ⅱ');seq=defStrip('Ⅱ');go(3);
 </script></body></html>
