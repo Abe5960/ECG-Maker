@@ -832,6 +832,8 @@ function applyTransAxis(b,L){const chest=['V1','V2','V3','V4','V5','V6'],ang={'�
  if(axisSel==='不定軸'){if(['Ⅰ','Ⅱ','Ⅲ','aVF'].includes(L)){cp.R.on=1;cp.R.a=.12;cp.S.on=1;cp.S.a=-1.05}else if(L==='aVR'){cp.R.on=1;cp.R.a=.95;cp.S.on=1;cp.S.a=-.15}else{cp.R.on=1;cp.R.a=.35;cp.S.on=1;cp.S.a=-.55}return}
  /* 軸偏位：最短角差で射影し、直交付近はR≒Sの二相性・低振幅にする */
  const diff=((ax-ang[L]+540)%360)-180,absD=Math.abs(diff),proj=Math.cos(diff*Math.PI/180),peakGain=Math.pow(Math.max(0,proj),1.35),ortho=Math.exp(-Math.pow((absD-90)/18,2));
+ /* 伝導障害がある場合は形（幅・時刻・終末波）を残し、陽性成分と陰性成分の比率だけを軸に合わせる */
+ if(COND){const pos=Math.max(0,cp.R.on?cp.R.a:0)+(b.subs||[]).filter(x=>x.a>0&&!/ペーシング|CRT/.test(x.label||'')).reduce((t,x)=>t+x.a,0),neg=Math.max(0,cp.S.on?-cp.S.a:0)+(b.subs||[]).filter(x=>x.a<0).reduce((t,x)=>t-x.a,0),tot=Math.max(.3,pos+neg)*(.4+.6*Math.abs(proj)),share=Math.max(.06,Math.min(.94,.5+.44*proj)),fp=pos>0?tot*share/pos:0,fn=neg>0?tot*(1-share)/neg:0;if(cp.R.on&&cp.R.a>0)cp.R.a*=fp;if(cp.S.on&&cp.S.a<0)cp.S.a*=fn;(b.subs||[]).forEach(x=>{if(!/ペーシング|CRT/.test(x.label||''))x.a*=x.a>0?fp:fn});if(cp.Q.on)cp.Q.a*=.3+.7*Math.abs(proj);return}
  if(absD<=82){const rAmp=Math.max(.14,peakGain*1.45),sAmp=ortho>.35?-rAmp*.85:-(.06+ortho*.35);cp.R.on=1;cp.R.a=rAmp;cp.S.on=Math.abs(sAmp)>.12?1:0;cp.S.a=sAmp}
  else if(absD<98){const eq=.28*(1-.4*ortho);cp.R.on=1;cp.R.a=eq;cp.S.on=1;cp.S.a=-eq}
  else{const negGain=Math.pow(Math.max(0,-proj),1.2);cp.S.on=1;cp.S.a=-Math.max(.25,negGain*1.35);cp.R.on=1;cp.R.a=.12}
